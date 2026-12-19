@@ -1,7 +1,11 @@
 import {mkdir,readFile,writeFile,readdir,copyFile} from 'node:fs/promises'
 await mkdir('.nube',{recursive:true})
 const html=async name=>(await readFile('app/'+name,'utf8')).replaceAll('"assets/','"/assets/')
-const plantillas={equipo:await html('caja.html'),carta:await html('carta/index.html')}
+const plantillas={equipo:await html('caja.html'),carta:(await html('carta/index.html'))
+ .replaceAll('href="192.png"','href="/carta/192.png"')
+ .replace('href="app.webmanifest"','href="/carta/app.webmanifest"')
+ .replace('href="carta.css"','href="/carta/carta.css"')
+ .replace('src="carta.js"','src="/carta/carta.js"')}
 await writeFile('.nube/plantillas.mjs','export default '+JSON.stringify(plantillas)+'\n')
 for(const carpeta of ['assets','carta']){
  const origen='app/'+carpeta, destino='public/'+carpeta

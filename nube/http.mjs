@@ -22,8 +22,7 @@ async function servir(req,tx){
  const url=new URL(req.url)
  const path=url.pathname.slice(1),post=req.method==='POST'
  if(!post){
-  if(path==='carta')return go('/carta/')
-  if(path==='carta/')return menu()
+  if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
   if(path==='activar')return login(true)
   if(!path&&!getCookie(req,'caja'))return login()

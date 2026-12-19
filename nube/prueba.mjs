@@ -33,6 +33,11 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
   return http
  }
  const jefe=usuario(),cajero=usuario(),cliente=usuario(),otro=usuario()
+ for(const ruta of ['/carta','/carta/']){
+  const contenido=await cliente(ruta)
+  assert(contenido.includes('href="/carta/carta.css"'))
+  assert(contenido.includes('src="/carta/carta.js"'))
+ }
  await otro('/datos',null,401)
  assert.equal((await cliente('/salud')).ok,true)
  const alta=await jefe('/activar')
