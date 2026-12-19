@@ -1,0 +1,25 @@
+{
+  "name": "dulcinea",
+  "version": "6.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node nube/estaticos.mjs && next build --webpack",
+    "dev": "node nube/estaticos.mjs && next dev --webpack",
+    "start": "next start",
+    "test": "node nube/estaticos.mjs && node --test nube/prueba.mjs"
+  },
+  "dependencies": {
+    "@aws-amplifygen3/db-js": "1.0.0",
+    "jsqr": "1.4.0",
+    "next": "16.5.3",
+    "otpauth": "9.6.0",
+    "pg": "8.23.1",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

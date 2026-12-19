@@ -1,0 +1,28 @@
+"""Compila la demo independiente de Dulciclientes. No lee los archivos de acceso de la empresa."""
+from pathlib import Path
+import json,re,base64,shutil
+base=Path(__file__).resolve().parents[1]
+src=base/'app/carta'
+out=base/'Dulciclientes'
+out.mkdir(exist_ok=True)
+def embed(name):
+    f=base/name.removeprefix('/') if name.startswith('/') else src/name
+    if name.startswith('/assets/'):f=base/'app'/name[1:]
+    typ={'.jpg':'image/jpeg','.png':'image/png','.ttf':'font/ttf'}[f.suffix]
+    return 'data:'+typ+';base64,'+base64.b64encode(f.read_bytes()).decode()
+products=[]
+for i,p in enumerate(json.loads((base/'app/catalogo.json').read_text(encoding='utf8')),1):
+    if p['category']!='Oculto' and p['price']>0:
+        products.append(dict(id=i,name=p['name'],category=p['category'],price=p['price'],available=True,photo=''))
+style=re.sub(r'url\(([^)]+)\)',lambda m:'url('+embed(m[1])+')',(src/'carta.css').read_text(encoding='utf8'))
+script=(src/'carta.js').read_text(encoding='utf8').replace('const demoCatalog=null;', 'const demoCatalog='+json.dumps(products,ensure_ascii=False).replace('</','<\\/')+';')
+html=(src/'index.html').read_text(encoding='utf8')
+html=re.sub(r'<link rel="(manifest|apple-touch-icon)"[^>]*>','',html)
+html=html.replace('<link rel="stylesheet" href="carta.css">','<style>'+style+'</style>').replace('/assets/logo.png',embed('/assets/logo.png')).replace('<script src="carta.js"></script>','<script>'+script+'</script>')
+html=html.replace('<link rel="stylesheet" href="/assets/cristal.css">','<style>'+(base/'app/assets/cristal.css').read_text(encoding='utf8')+'</style>').replace('<script src="/assets/dulce.js"></script>','<script>'+(base/'app/assets/dulce.js').read_text(encoding='utf8')+'</script>')
+for n in ['dulciclientes.png','perfil.png']:
+    html=html.replace('/assets/'+n,embed('/assets/'+n))
+for t in ['"stock":','"cost":','"ref":','@prueba.invalid','@equipo.example.org','inicio.json','Accesos-personal']:
+    assert t not in html,t
+(out/'Dulcinea.html').write_text(html,encoding='utf8')
+print(len(products),'referencias en la carta de demostración', len(html),'caracteres')

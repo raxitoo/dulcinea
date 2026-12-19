@@ -1,0 +1,307 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Dulcinea V5 - Caja y carta en un solo servidor en us-east-2",
+  "Parameters": {
+    "Linux": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+    }
+  },
+  "Resources": {
+    "Red": {
+      "Type": "AWS::EC2::VPC",
+      "Properties": {
+        "CidrBlock": "10.76.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true
+      }
+    },
+    "Salida": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Properties": {}
+    },
+    "Conexion": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Red"
+        },
+        "InternetGatewayId": {
+          "Ref": "Salida"
+        }
+      }
+    },
+    "Subred": {
+      "Type": "AWS::EC2::Subnet",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Red"
+        },
+        "CidrBlock": "10.76.1.0/24",
+        "MapPublicIpOnLaunch": false
+      }
+    },
+    "Tabla": {
+      "Type": "AWS::EC2::RouteTable",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Red"
+        }
+      }
+    },
+    "Internet": {
+      "Type": "AWS::EC2::Route",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "Tabla"
+        },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": {
+          "Ref": "Salida"
+        }
+      },
+      "DependsOn": "Conexion"
+    },
+    "Ruta": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Properties": {
+        "RouteTableId": {
+          "Ref": "Tabla"
+        },
+        "SubnetId": {
+          "Ref": "Subred"
+        }
+      }
+    },
+    "Web": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "VpcId": {
+          "Ref": "Red"
+        },
+        "GroupDescription": "Dulcinea HTTP para HTTPS y certificados",
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 80,
+            "ToPort": 80,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0"
+          }
+        ]
+      }
+    },
+    "Archivo": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "CopiasDiarias",
+              "Prefix": "copias/",
+              "Status": "Enabled",
+              "ExpirationInDays": 35,
+              "NoncurrentVersionExpirationInDays": 7
+            }
+          ]
+        }
+      },
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain"
+    },
+    "SoloTLS": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "Archivo"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "Archivo",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${Archivo.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Rol": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "Dulcinea",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:GetObject",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${Archivo.Arn}/servidor.tar.gz"
+                    },
+                    {
+                      "Fn::Sub": "${Archivo.Arn}/recuperar.sqlite3"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:PutObject",
+                  "Resource": {
+                    "Fn::Sub": "${Archivo.Arn}/copias/*"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "bedrock:InvokeModel",
+                  "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Perfil": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "Rol"
+          }
+        ]
+      }
+    },
+    "Caja": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "IamInstanceProfile": {
+          "Ref": "Perfil"
+        },
+        "InstanceType": "t3.micro",
+        "ImageId": {
+          "Ref": "Linux"
+        },
+        "SecurityGroupIds": [
+          {
+            "Ref": "Web"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "Subred"
+        },
+        "MetadataOptions": {
+          "HttpEndpoint": "enabled",
+          "HttpTokens": "required",
+          "HttpPutResponseHopLimit": 2
+        },
+        "Tags": [
+          {
+            "Key": "Name",
+            "Value": "Dulcinea-V5"
+          }
+        ],
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/xvda",
+            "Ebs": {
+              "VolumeType": "gp3",
+              "VolumeSize": 16,
+              "Encrypted": true,
+              "DeleteOnTermination": false
+            }
+          }
+        ]
+      },
+      "DependsOn": [
+        "Internet",
+        "Ruta"
+      ]
+    },
+    "Direccion": {
+      "Type": "AWS::EC2::EIP",
+      "Properties": {
+        "Domain": "vpc",
+        "InstanceId": {
+          "Ref": "Caja"
+        }
+      },
+      "DependsOn": "Conexion"
+    }
+  },
+  "Outputs": {
+    "Servidor": {
+      "Value": {
+        "Ref": "Caja"
+      }
+    },
+    "IP": {
+      "Value": {
+        "Ref": "Direccion"
+      }
+    },
+    "Bucket": {
+      "Value": {
+        "Ref": "Archivo"
+      }
+    }
+  }
+}

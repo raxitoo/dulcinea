@@ -1,0 +1,41 @@
+import {fecha,inicio} from './base.mjs'
+export const medios=['Efectivo','Tarjeta','Nequi','Llave Bre-B','PayPal']
+export const qrTipos={nequi:'Nequi',breb:'Llave Bre-B'}
+export const dominio=()=>process.env.DUL_DOMAIN||'dulcineadnd.co'
+export const vigente="estado IN ('Recibido','Preparando')"
+const pedido=({id,day,clock,estado,contenido})=>({id,day,clock,status:estado,...contenido})
+export const tienda=async q=>(await q('SELECT active,wheel FROM tienda WHERE id=1'))[0]
+async function qr(q,pedidos){
+ const códigos=await q("SELECT llave,tag FROM archivos WHERE llave IN ('nequi','breb')")
+ return Object.fromEntries(códigos.filter(r=>!pedidos||pedidos.some(o=>o.status==='Preparando'&&o.payment===qrTipos[r.llave])).map(r=>[r.llave,`/carta/qr/${r.llave}/${r.tag}`]))
+}
+export async function carta(q,guest,today){
+ const shop=await tienda(q)
+ const products=await q(`SELECT id,name,price,category,(free=1 OR stock>0) available,
+ CASE WHEN photo='' THEN '' ELSE '/carta/'||photo END AS photo FROM productos WHERE category<>'Oculto' AND price>0 ORDER BY id`)
+ const orders=(await q(`SELECT * FROM pedidos WHERE guest=$1 AND (day=$2 OR ${vigente}) ORDER BY id DESC LIMIT 8`,guest,today)).map(pedido)
+ const [g]=await q('SELECT percent,canje FROM sorteos WHERE guest=$1 AND day=$2',guest,today)
+ return {products,orders,shop,qr:await qr(q,orders),percent:g?.percent||0,used:!!g?.canje,today,cloudAI:false,practice:false}
+}
+export async function caja(q,user,seleccion,today){
+ const {admin}=user,day=admin?fecha(seleccion||today,'9998-12-31'):today
+ const orders=(await q(`SELECT * FROM pedidos WHERE ${vigente} ORDER BY id`)).map(pedido)
+ const datos={today,firstDay:inicio,day,admin,orders,shop:await tienda(q),qr:await qr(q),cloudAI:false,practice:false}
+ if(!admin){
+  datos.products=await q('SELECT id,name,price,stock,free,photo,category FROM productos WHERE (stock>0 OR free=1) AND price>0 ORDER BY name')
+  return datos
+ }
+ orders.push(...(await q(`SELECT * FROM pedidos WHERE day=$1 AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day)).map(pedido))
+ datos.products=await q('SELECT * FROM productos ORDER BY name')
+ datos.domain=dominio()
+ datos.team=await q('SELECT email,active FROM usuarios WHERE NOT admin ORDER BY email')
+ datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados ORDER BY id DESC')
+ datos.sales=await q('SELECT id,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
+ const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
+ const rango=[margen(-65),margen(31)]
+ datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)
+ datos.movement=await q('SELECT day,product,sum(qty)::float8 units,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day,product',...rango)
+ datos.totals=await q('SELECT day,sum(qty)::float8 units,count(*)::integer entries,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day ORDER BY day',...rango)
+ datos.lastOut=Object.fromEntries((await q('SELECT product,max(day) salida FROM ventas WHERE qty>0 AND day<=$1 GROUP BY product',day>today?today:day)).map(r=>[r.product,r.salida]))
+ return datos
+}

@@ -1,0 +1,62 @@
+# Publicar Dulcinea en AWS Amplify Gen 3
+
+El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos PostgreSQL. Cada dispositivo se conecta al mismo entorno de producción. Puedes apagar el portátil una vez publicada la aplicación.
+
+| Enlace | Uso |
+| --- | --- |
+| [Caja](https://dulcinea.amplify.app/) | El correo de la sesión determina si aparece Adminea o Dulcipersonal. |
+| [Carta](https://dulcinea.amplify.app/carta/) | Enlace que puedes compartir con tus clientes. |
+| [Estado](https://dulcinea.amplify.app/salud) | Comprueba que el servidor pueda leer la tabla de configuración. |
+| [Activación inicial](https://dulcinea.amplify.app/activar) | Requiere un código aleatorio de un solo uso que está dentro de la base. |
+
+## 1. Confirmar origen y despliegue
+
+1. Entra en AWS con tu usuario habitual. Escoge **Ohio (us-east-2)** y abre **Amplify**, aplicación **dulcinea**. Conserva el plan actual. Examina el saldo y la fecha de vencimiento en Facturación.
+2. En **Settings**, revisa la conexión de Git con **raxitoo/dulcinea**, rama **main**, y la carpeta raíz del repositorio. En **Deployments** abre el entorno **production**. El último despliegue debe corresponder al commit de Git que contiene la nueva versión. Un despliegue anterior con origen *Zip upload* puede seguir figurando como activo mientras el nuevo se compila.
+3. Si no aparece el commit, confirma que la integración de GitHub tenga acceso al repositorio y que la rama de producción sea **main**. Inicia un nuevo despliegue desde Git en la consola. Si prefieres la CLI de Gen 3 y ya tienes el proyecto conectado, desde un clon actualizado puedes ejecutar `aws amplifygen3 deploy --app dulcinea --env production` con el perfil y la región correctos. Es una publicación de producción y puede consumir créditos. No subas los instaladores como si fueran la web.
+4. `amplify.jsonc` define la instalación con `npm ci` y la compilación con el adaptador de Next.js. La salida es `.amplify`. El directorio `migrations` instala las tablas privadas del negocio en la base del entorno. Amplify gestiona el certificado HTTPS de la dirección que asignó.
+5. Abre **Estado**. El resultado esperado es `{"ok":true,"version":6}`. Compruébalo también desde el teléfono con datos móviles. Si falla, resuélvelo antes de registrar ventas.
+
+## 2. Activar el negocio una sola vez
+
+1. En la misma aplicación abre **SQL Editor**. Selecciona la base de **production** y ejecuta solo esta consulta de lectura.
+
+```sql
+SELECT codigo FROM dulcinea.alta;
+```
+
+2. Copia el resultado en privado. No lo publiques en issues, capturas o mensajes. Si la consulta devuelve cero filas, el código ya se consumió. Ingresa por la caja. No vuelvas a crear tablas.
+3. Abre **Activación inicial** en el dominio del negocio. Pega el código, indica el correo de administración y elige una contraseña única de al menos 12 caracteres. Escanea el QR con tu autenticador y escribe el código de 6 dígitos. Si estás en el mismo dispositivo, usa **Clave para copiar** dentro del autenticador. Guarda una copia segura del factor. Si recargas el formulario se genera otro QR.
+4. Pulsa **Activar Adminea**. El servidor consume el código y abre tu sesión. A partir de ahí, entra por **Caja** con tu correo, contraseña y código del autenticador. Cada código sirve una sola vez. El correo funciona como identificador dentro de la app, sin envío de mensajes ni buzón de correo.
+5. Desde la foto de la pantera, abre **Personal**. Crea un acceso por empleado con un nick distinto y una clave única. Por ejemplo, el nick `luz` produce `luznea@dulcineadnd.co`. Para retirar un acceso, desactívalo. El servidor revoca sus sesiones. El rol ve ventas, fiados y pedidos. La información financiera consolidada queda restringida a administración.
+
+## 3. Preparar la apertura
+
+- **Inventario** incluye las 36 referencias de la carta. Los productos físicos empiezan en cero, los costos en cero y los preparados se manejan bajo pedido. Haz el conteo real, revisa los precios y carga costos y fotos antes de abrir. Los movimientos de las demos y las instalaciones locales no se importan. Si ya tienes una caja activa en otro servidor, conserva un respaldo y prepara una migración privada antes del cambio.
+- **Perfil**, **QR de cobro** acepta las imágenes oficiales de Nequi y Bre-B. Verifica destinatario, importe y recepción en la cuenta de cobro. Los registros de tarjeta, efectivo, PayPal, Nequi y Bre-B describen el pago confirmado por el operador. No se procesan tarjetas ni se consulta al banco.
+- **Perfil**, **Dulciclientes** permite activar los pedidos y, por separado, la ruleta. Empiezan en pausa. Los premios son 5 %, 10 % o 15 % del precio base de los granizados. El límite se guarda por cookie del navegador y día de Colombia. Una ventana privada o borrar cookies puede permitir otro giro. Verifica el cumplimiento de las condiciones de tu promoción.
+- **Inicio**, **Pedidos** muestra las órdenes de la carta. La venta y el descuento de inventario se registran al confirmar la entrega. Revisa existencia, pago y edad cuando corresponda. Si cancelas antes de entregar no se crea una venta.
+- **Wallet** contiene Fiados, Informes y Gastos. Una venta fiada se registra como venta y saldo pendiente. No sumes de nuevo el abono como ingreso de ventas. DULCICARD es una visualización del balance.
+- El botón circular de Dulce se mueve al arrastrarlo. Interpreta consultas frecuentes con el clasificador local y usa los datos permitidos por el rol. En Amplify no requiere una clave de IA.
+
+## 4. Comprobar y mantener
+
+Prueba primero con datos de ensayo en un entorno separado. Si usas un dominio distinto configura `DUL_PUBLIC_ORIGIN` con su origen HTTPS exacto, sin barra final. Personaliza también los enlaces de los clientes en `Desarrollo/conectar.py` antes de compilarlos. En producción abre la carta desde otro teléfono y verifica una operación real de principio a fin, con la caja abierta. Solo comparte el enlace de la carta.
+
+| Síntoma | Comprobación |
+| --- | --- |
+| Página antigua o error 404 | Comprueba el origen, rama, raíz y commit en Deployments. Revisa el primer error de compilación. |
+| `/salud` da 503 | Consulta **Database** y **Logs**. Revisa que la base de producción esté disponible, el esquema se haya aplicado y el rol de ejecución permita la conexión al backend de esa aplicación. Verifica `amplifygen3:Connect` con el mínimo alcance. Amplify proporciona el host y los tokens temporales. No publiques credenciales. |
+| La tabla de activación no existe | Confirma región, entorno y estado de la migración. Conserva el registro del error. Nunca borres una base para resolver un fallo de despliegue. |
+| Se muestran productos agotados | Registra stock real o revisa el modo bajo pedido. Revisa el estado de la carta en el perfil. |
+| La base del plan gratuito está pausada | Reanuda la rama de producción en Database o usa la CLI de Amplify Gen 3. Revisa el estado antes de abrir el local. |
+| Código del autenticador rechazado | Comprueba la hora automática, usa un código nuevo y verifica que sea el registro del QR más reciente. |
+
+Los créditos son limitados. Activa avisos de gasto y revisa el consumo, la fecha límite y las condiciones del plan. Exporta la base periódicamente y comprueba la restauración en otra base antes de depender de ella. Con la CLI de Gen 3 configurada en la cuenta correcta, ejecuta `aws amplifygen3 db dump --app dulcinea --env production --output-file respaldo.sql` desde una carpeta privada. Protege el respaldo cifrado y fuera de Git. Una reversión del código no revierte la base.
+
+## Documentación oficial
+
+- [Next.js en Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html)
+- [Despliegues y migraciones](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-your-app-deployments.html)
+- [Conexión al PostgreSQL administrado](https://docs.aws.amazon.com/amplify/latest/userguide/backend-database-connect.html)
+- [Tablas y migraciones](https://docs.aws.amazon.com/amplify/latest/userguide/backend-data.html)

@@ -1,0 +1,13 @@
+"""Genera los dos puntos de entrada HTTPS antes de compilar los clientes."""
+from pathlib import Path
+import base64
+raiz=Path(__file__).resolve().parents[1]
+for carpeta,nombre,ruta in [('Clientes','Dulcinea','/'),('Dulciclientes','Dulciclientes','/carta/')]:
+    url='https://dulcinea.amplify.app'+ruta
+    logo=base64.b64encode((raiz/carpeta/'Iconos'/'192.png').read_bytes()).decode()
+    html=f'''<!doctype html><html lang="es-CO"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{nombre}</title>
+<style>body{{min-height:95vh;display:grid;place-content:center;text-align:center;color:#ffe6bf;background:#160610;font:16px system-ui}}img{{border-radius:24px}}a{{display:block;font-weight:700;background:#de105a;color:white;border-radius:28px;padding:14px 26px;text-decoration:none}}</style></head>
+<body><main><img width="90" alt="" src="data:image/png;base64,{logo}"><h1>{nombre}</h1><p>Conectando con el negocio…</p>
+<a href="{url}">Abrir {nombre}</a></main><script>location.replace("{url}")</script></body></html>'''
+    (raiz/carpeta/'Dulcinea.html').write_text(html,encoding='utf-8')
