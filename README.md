@@ -1,6 +1,6 @@
 # Dulcinea
 
-**[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulcinea.amplify.app/carta/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
+**[Instaladores y firma en Windows](INSTALACION.md)** · **[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulcinea.amplify.app/carta/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
 
 Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La versión web de producción usa Next.js y PostgreSQL administrado en Amplify Gen 3. El equipo y sus clientes usan la misma base en móvil y escritorio. La carpeta de Python ofrece una instalación local independiente con SQLite.
 
