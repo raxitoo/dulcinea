@@ -6,6 +6,7 @@ let saliendo=false;
 function volverAlInicio(){
  if(!entrada||!entrada.hidden)return;
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+ window.RadioDN?.parar();
  document.body.classList.add('porton','portada');
  entrada.hidden=false;
  window.scrollTo(0,0);
@@ -15,10 +16,12 @@ window.addEventListener('pageshow',ev=>{if(ev.persisted)volverAlInicio()});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)volverAlInicio()});
 }
-if('launchQueue' in window)window.launchQueue.setConsumer(volverAlInicio);
+try{if(window.launchQueue&&window.launchQueue.setConsumer)window.launchQueue.setConsumer(volverAlInicio)}catch{}
 entrada?.querySelector('button').addEventListener('click',()=>{
  if(saliendo||document.body.classList.contains('introducing'))return;
  saliendo=true;
+ try{window.RadioDN?.entrar()}catch{}
+ if(!network)refresh(true);
  const abrir=()=>{
   entrada.hidden=true;
   document.body.classList.remove('porton','portada');
@@ -26,8 +29,10 @@ entrada?.querySelector('button').addEventListener('click',()=>{
   document.querySelector('header button')?.focus({preventScroll:true});
   saliendo=false;
  };
- if(!entrada.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return abrir();
- entrada.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.09)'}],{duration:300,easing:'ease-in'}).finished.then(abrir,abrir);
+ if(!entrada.animate||matchMedia('(prefers-reduced-motion: reduce), (orientation: portrait)').matches||document.documentElement.classList.contains('ahorro'))return abrir();
+ let fin=setTimeout(()=>{if(saliendo)abrir()},420);
+ function listo(){clearTimeout(fin);if(saliendo)abrir()}
+ try{entrada.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.09)'}],{duration:300,easing:'ease-in'}).finished.then(listo,listo)}catch{listo()}
 });
 const demoCatalog=null; // El empaquetador sustituye esta línea solo en la prueba local.
 const demo=Array.isArray(demoCatalog), day=()=>new Date(Date.now()-18000000).toISOString().slice(0,10);
@@ -41,13 +46,14 @@ const read=(s,k)=>{try{return JSON.parse(window[s].getItem(k))}catch{return null
 const put=(s,k,v)=>{try{window[s].setItem(k,JSON.stringify(v))}catch{}};
 const local=read('sessionStorage',key);
 let state,category='Peceras',bag=local?.day===day()?local.bag:{},req=local?.req||token();
+let cupon=local?.day===day()&&local?.cupon||0,errores=0,proxima=0;
 let busy=false,spinning=false,scene='',toast,network=true,pending=false,revision=0;
-const save=()=>put('sessionStorage',key,{day:day(),bag,req});
+const save=()=>put('sessionStorage',key,{day:day(),bag,req,cupon});
 const label=p=>p.name;
 const button=(a,t,cl='btn',id='')=>`<button type="button" class="${cl}" data-a="${a}" data-id="${id}">${t}</button>`;
 function notify(t){const n=$('#notice');n.textContent=t;n.hidden=false;clearTimeout(toast);toast=setTimeout(()=>n.hidden=true,3000)}
 const live=()=>state.orders.find(o=>['Recibido','Preparando'].includes(o.status));
-const pct=()=>state.shop.wheel&&!state.used?state.percent:0;
+const pct=()=>!cupon&&state.shop.wheel&&!state.used?state.percent:0;
 const find=id=>state.products.find(p=>p.id===Number(id));
 const image=p=>/^\/carta\/foto\/\d+\/[a-f0-9]{64}$/.test(p.photo)?`<img alt="" src="${p.photo}">`:'';
 
@@ -71,11 +77,13 @@ function totals(){
   n+=q;amount+=cost*q;
   for(const p of all){
    rebate+=(p.price-net(p))*q;
-   if(!merge.has(p.id))merge.set(p.id,{id:p.id,qty:0,name:p.name,price:p.price,net:net(p)});
+   if(!merge.has(p.id))merge.set(p.id,{id:p.id,qty:0,name:p.name,category:p.category,price:p.price,net:net(p)});
    const row=merge.get(p.id);row.qty+=q;if(row.qty>50)unavailable=true;
   }
  }
- return {amount,rebate,n,rows:[...merge.values()],groups,unavailable};
+ const beneficio=cupon&&window.CuponesDN?.calcular(cupon,[...merge.values()]);
+ if(beneficio){amount-=beneficio.ahorro;rebate+=beneficio.ahorro}
+ return {amount,rebate,beneficio,n,rows:[...merge.values()],groups,unavailable};
 }
 function counter(id){return `<div class="quantity"><button data-a="minus" data-id="${esc(id)}" aria-label="Restar una unidad">${Dulce.svg('minus',16)}</button><b>${bag[id]||0}</b><button data-a="plus" data-id="${esc(id)}" aria-label="Sumar una unidad">${Dulce.svg('plus',16)}</button></div>`}
 function wheel(){
@@ -111,11 +119,16 @@ function updateCatalog(){
   return prefix+`<div class="line"><button class="info" data-a="details" data-id="${p.id}">${image(p)}<span>${esc(name)}${!p.available?'<small>Agotado</small>':note?'<small>'+esc(note)+'</small>':''}</span></button><strong>${price}</strong><button aria-label="Añadir ${esc(label(p))}" data-a="${operation}" data-id="${p.id}" class="add${count?' chosen':''}" ${p.available?'':'disabled'}>${count||Dulce.svg('plus',18)}</button></div>`;
  }).join('')||'<div class="item">No hay productos que coincidan.</div>';
 }
+function avisoRadio(t){
+ const ficha=window.CuponesDN?.fichas.find(x=>x.id===cupon);
+ if(!ficha)return '';
+ return `<div class="premioPedido"><b>Dulcinea Radio</b><div>${esc(ficha.titulo)}</div>${t.beneficio?'':'<small>Agrega el producto y la cantidad indicados. No se acumula con la ruleta.</small>'}${button('quitarCupon','Quitar promoción','btn ghost')}</div>`;
+}
 function cartBody(){
  const t=totals();
- if(!t.rows.length)return `<p class="sub">${t.unavailable?'Cambió la disponibilidad. Vacía el pedido y vuelve a elegir.':'Elige una bebida para empezar.'}</p>${t.unavailable?button('clear','Vaciar pedido','btn ghost'):''}`;
- return t.groups.map(l=>`<div class="item"><div class="between"><b>${esc(l.name)}</b>${counter(l.code)}</div>${l.extras.length?'<small class="extraNote">+ '+l.extras.map(esc).join(' · ')+'</small>':''}<div class="between"><small>${money(l.cost)} c/u</small><b>${money(l.cost*l.qty)}</b></div></div>`).join('')+
- (t.rebate?`<div class="between gold item"><span>Descuento incluido · ${pct()} %</span>−${money(t.rebate)}</div>`:'')+
+ if(!t.rows.length)return avisoRadio(t)+`<p class="sub">${t.unavailable?'Cambió la disponibilidad. Vacía el pedido y vuelve a elegir.':'Elige una bebida para empezar.'}</p>${t.unavailable?button('clear','Vaciar pedido','btn ghost'):''}`;
+ return avisoRadio(t)+t.groups.map(l=>`<div class="item"><div class="between"><b>${esc(l.name)}</b>${counter(l.code)}</div>${l.extras.length?'<small class="extraNote">+ '+l.extras.map(esc).join(' · ')+'</small>':''}<div class="between"><small>${money(l.cost)} c/u</small><b>${money(l.cost*l.qty)}</b></div></div>`).join('')+
+ (t.rebate?`<div class="between gold item"><span>Descuento incluido · ${t.beneficio?t.beneficio.premio.pct:pct()} %</span>−${money(t.rebate)}</div>`:'')+
  `<div class="between total"><span>Total</span><span>${money(t.amount)}</span></div>`+
  (!network?'<p class="warning">Reconecta para confirmar precios.</p>':!state.shop.active?'<p class="sub">Por ahora puedes consultar la carta.</p>':t.unavailable?'<p class="warning">Revisa las existencias o el límite de 50 por producto.</p>':live()?button('status','Ver pedido en curso'):button('checkout','Continuar'))+button('clear','Vaciar pedido','btn ghost');
 }
@@ -227,6 +240,7 @@ function vip(){
  <button class="btn" type="submit" ${listo||demo?'':'disabled'}>${demo?'Vista previa del mensaje':'Abrir WhatsApp'}</button></form>`);
 }
 function roulette(){
+ if(cupon)return show('cart','Dulcinea Radio','<p>Quita el beneficio de Radio para usar la ruleta.</p>'+avisoRadio(totals()));
  const already=state.percent;
  show('wheel','Ruleta Dulcinea',`<div id="wheelWrap">${wheel()}</div><div class="center" id="win">${already?reward():'<b>5 %, 10 % o 15 %</b><p>Un giro gratis al día en este navegador. Solo en granizados. Se usa en un pedido y vence hoy a medianoche en Colombia.</p>'+button('spin','Girar gratis')}</div>`);
  if(already)$('#wheelWrap svg').style.transform='rotate('+(-60*prizes.indexOf(already))+'deg)';
@@ -245,33 +259,45 @@ function mock(op,fields){
  if(op==='giro'&&!d.percent)d.percent=[5,10,15][Math.floor(Math.random()*3)];
  if(op==='pedido'){
   const t=totals();
-  if(t.rebate)d.used=true;
+  if(t.beneficio)d.radio={usado:true,agotados:[cupon]};else if(t.rebate)d.used=true;
   d.orders=[{id:1+(d.orders[0]?.id||0),day:d.today,status:'Simulado',payment:fields.payment,pickup:'Prueba local',clock:new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),total:t.amount,discount:t.rebate,lines:t.rows.map(l=>({name:l.name,price:l.net,qty:l.qty}))},...d.orders].slice(0,6);
  }
  put('localStorage',key+'-spin',d);
- return {...d,shop:{active:true,wheel:true},products:demoCatalog,qr:{}};
+ return {...d,shop:{active:true,wheel:true,radio:true},products:demoCatalog,qr:{}};
 }
 async function call(op='datos',fields){
+ try{return await unaVez(op,fields)}
+ catch(e){
+  if(fields||navigator.onLine===false||!['TypeError','AbortError','SyntaxError','Temporal'].includes(e.name))throw e;
+  await new Promise(r=>setTimeout(r,350+Math.random()*450));
+  return unaVez(op,fields);
+ }
+}
+async function unaVez(op,fields){
  if(demo)return mock(op,fields);
- const con=new AbortController(),timer=setTimeout(()=>con.abort(),13000);
+ const con=new AbortController(),timer=setTimeout(()=>con.abort(),fields?16000:9000);
  try{
   const res=await fetch('/carta/'+op,{method:fields?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:{'X-Carta':'1'},signal:con.signal,body:fields?new URLSearchParams(fields):undefined});
+  if(!fields&&[502,503,504].includes(res.status))throw Object.assign(Error('Reintentando'),{name:'Temporal'});
   const d=await res.json();
   if(!res.ok)throw Error(d.error||'Revisa tu pedido.');
   return d;
  }finally{clearTimeout(timer)}
 }
 async function refresh(force=false){
- if(pending||busy||spinning||sheet.open&&scene!=='status'&&!force)return;
+ if(pending||busy||spinning||(!force&&Date.now()<proxima)||sheet.open&&scene!=='status'&&!force)return;
  pending=true;const seq=revision;
  try{
   const d=await call();
   if(seq!==revision||busy||sheet.open&&scene!=='status')return;
   const changed=!state||!network||JSON.stringify(state)!==JSON.stringify(d);
-  state=d;network=true;
+  if(cupon&&(!d.shop.radio||d.radio?.usado||d.radio?.agotados?.includes(cupon)||state&&state.today!==d.today)){
+   cupon=0;req=token();save();notify('La promoción ya no está disponible. Revisa el total.');
+  }
+  state=d;network=true;errores=0;proxima=0;
   if(changed||force){render();if(scene==='status'&&sheet.open)status()}
  }catch(e){
-  network=false;
+  network=false;proxima=Date.now()+Math.min(60000,4000*2**(++errores));
   if(state)render();else $('#connection').innerHTML='No pudimos conectar con la barra. <button data-a="reload">Reintentar</button>';
  }finally{pending=false}
 }
@@ -318,6 +344,7 @@ document.addEventListener('click',e=>{
  case 'less':case 'more':draft.qty=Math.min(50,Math.max(1,draft.qty+(a==='more'?1:-1)));compose();break;
  case 'include':if(adjust([draft.id,...draft.extra].join('-'),draft.qty)){close();notify('Añadido a tu pedido')}break;
  case 'details':details(id);break;
+ case 'quitarCupon':cupon=0;req=token();save();render();if(scene==='cart')cart();break;
  case 'cart':cart();break;
  case 'clear':bag={};req=token();save();close();render();break;
  case 'checkout':checkout();break;
@@ -346,8 +373,8 @@ sheet.addEventListener('submit',async e=>{
  const t=totals();if(!t.rows.length||+f.dataset.total!==t.amount)return cart();
  busy=true;revision++;const btn=f.querySelector('button[type=submit]');btn.disabled=true;
  try{
-  state=await call('pedido',{...fields,request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra})=>({id,qty,extra}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
-  req=token();bag={};save();network=true;render();status();
+  state=await call('pedido',{...fields,radio:t.beneficio?cupon:'',request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra})=>({id,qty,extra}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
+  cupon=0;req=token();bag={};save();network=true;render();status();
  }catch(e){
    warn(e.name==='AbortError'||e.name==='TypeError'?'No hubo respuesta. Cierra y revisa Mis pedidos antes de volver a enviar.':e.message);
  }finally{busy=false;btn.disabled=false}
@@ -362,7 +389,13 @@ Dulce.init(()=>({role:'cliente',d:state,totals:totals(),query:question=>call('as
  if(a==='cart')cart();
  if(a==='wheel'&&state.shop.active&&state.shop.wheel)roulette();
 });
+try{window.RadioDN?.init(()=>network?state:null,ficha=>{
+ if(!network||!state?.shop.active||!state.shop.radio||state.radio?.usado||state.radio?.agotados?.includes(ficha.id))return false;
+ const producto=state.products.find(p=>p.available&&window.CuponesDN.calcular(ficha.id,[{...p,qty:ficha.uds}]));
+ if(!producto)return false;
+ cupon=ficha.id;req=token();save();browse5(producto.category);notify('Promoción elegida · '+ficha.titulo);return true;
+})}catch{console.warn('Radio no disponible')}
 if(!demo&&'serviceWorker'  in navigator)navigator.serviceWorker.register('/carta/sw.js',{scope:'/carta/'}).catch(()=>{});
-if(!demo){setInterval(()=>{if(!document.hidden)refresh()},8000);window.addEventListener('online',()=>refresh(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(true)})}
+if(!demo){setInterval(()=>{if(!document.hidden&&entrada.hidden)refresh()},10000);window.addEventListener('online',()=>refresh(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&entrada.hidden)refresh(true)})}
 refresh(true);
 })();

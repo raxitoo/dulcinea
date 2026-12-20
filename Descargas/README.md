@@ -1,4 +1,4 @@
-# Aplicaciones de Dulcinea · V8
+# Aplicaciones de Dulcinea · V9
 
 Elige **Dulcinea** para el equipo o **Dulciclientes** para la carta pública. Ambos accesos consultan el servidor del negocio en AWS. Los datos, contraseñas y el secreto del autenticador permanecen fuera de los paquetes.
 

@@ -70,7 +70,7 @@ def linux(src,name,admin,dst):
    put(D/'app/assets/OFL-Nunito.txt',root/'usr/share/doc'/pkg/'OFL-Nunito.txt')
    (root/'DEBIAN').mkdir()
    (root/'DEBIAN/control').write_text(f'''Package: {pkg}
-Version: 8.0.0-1
+Version: 9.0.0-1
 Architecture: {arch}
 Section: utils
 Priority: optional
@@ -102,7 +102,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
   with zipfile.ZipFile(path) as z:
    assert z.testzip()==None and z.read(member)==html
    if ext=='.ipa':
-    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleVersion']=='800'
+    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleVersion']=='900'
    else:
     run(b/'android/android-15/apksigner','verify',path);run(b/'android/android-15/zipalign','-c','-p','4',path)
   put(path,dst/target/path.name)
@@ -114,7 +114,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  mac_universal(src,name,dst/'macOS')
  win(src,name,admin,dst/'Windows')
  print(f, 'OK · APK, IPA para firmar, macOS universal, Windows x64 y ARM64, DEB amd64 y arm64.',flush=True)
-pack=out.parent/'V8.zip'
+pack=out.parent/'V9.zip'
 with zipfile.ZipFile(pack,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  for path in sorted(out.rglob('*')):
   if path.is_file():

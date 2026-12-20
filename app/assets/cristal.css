@@ -277,3 +277,16 @@ dialog:has(.agenda){max-width:min(94vw,445px);width:100%;padding:clamp(14px,4.4v
  .diaDetalle{margin:8px 0;padding:9px}
  .agenda button.primary{min-height:41px}
 }
+@media (orientation:portrait) {
+ body.client5,body:has(#app){background-attachment:scroll}
+ .client5 .item,.plastic,.floatIcon,.panel,.cap,.client5 .cat,.top,.client5 header{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ .client5 header,.top{background-color:#140811f5}
+ .reflejo:after,.reflejo:before,.plastic .reflejo{animation:none!important}
+ body .loading{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+ .loading .runner{display:none}
+ .loading:after{content:'';width:27px;height:27px;border-radius:50%;border:2px solid #ffd7e331;border-top-color:#ff62ab;animation:giroSimple .82s steps(41) infinite}
+}
+@keyframes giroSimple{to{transform:rotate(360deg)}}
+.ahorro body *,.ahorro body *:before,.ahorro body *:after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;scroll-behavior:auto!important}
+.ahorro .panel,.ahorro .floatIcon,.ahorro .reflejo:after,.ahorro .reflejo:before,.ahorro .plastic{filter:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){.loading:after{animation:none}}

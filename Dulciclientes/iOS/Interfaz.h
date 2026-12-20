@@ -32,7 +32,10 @@ __attribute__((objc_root_class)) @interface NSObject
 +(NSBundle*)mainBundle;
 -(NSURL*)URLForResource:(NSString*)s withExtension:(NSString*)e;
 @end
-@interface WKWebViewConfiguration:NSObject @end
+@interface WKWebViewConfiguration:NSObject
+@property BOOL allowsInlineMediaPlayback;
+@property unsigned long mediaTypesRequiringUserActionForPlayback;
+@end
 @interface WKWebView:UIView
 @property BOOL allowsBackForwardNavigationGestures;
 -(instancetype)initWithFrame:(CGRect)r configuration:(WKWebViewConfiguration*)c;

@@ -519,11 +519,12 @@ function shopDialog(){
  `<label>WhatsApp para reservas VIP<input type="tel" name="vip" value="${esc(state.vip||'')}" maxlength="30" autocomplete="off" placeholder="Celular de la empresa"></label>
  <small class="muted">Este número será público. Para Colombia escribe 10 cifras. Déjalo vacío para desactivar el contacto.</small>
  <label>Pedidos de la carta<select name="active"><option value="0">En pausa</option><option value="1" ${state.active?'selected':''}>Recibir pedidos</option></select></label><label>Ruleta de descuentos<select name="wheel"><option value="0">Desactivada</option><option value="1" ${state.wheel?'selected':''}>Activada · 5, 10 o 15 %</option></select></label>
+ ${caja.demo||state.radio===undefined?'':`<label>Promociones de Dulcinea Radio<select name="radio"><option value="0">En pausa</option><option value="1" ${state.radio?'selected':''}>Habilitar 15 promociones</option></select></label><small class="muted">Un canje por navegador y un cupo por promoción al día. Incluye un granizado de 10 oz gratis. No se acumula con la ruleta.</small>`}
  <small class="muted">Un giro por navegador y día de Colombia. Solo descuenta granizados. Revisa precios, disponibilidad, fotos y las condiciones de tu promoción antes de activar.</small>`,'Guardar'));
 }
 function orderLines(o){
  const recipe=(o.preparations||[]).map(r=>`<p class="recipe"><b>${r.qty} × ${esc(r.name)}</b><br>+ ${r.extras.map(esc).join(' y ')}</p>`).join('');
- return (recipe?'<small class="muted">Preparación</small>'+recipe:'')+`<dl>${o.lines.map(l=>`<div><dt>${l.qty} × ${esc(l.name)}</dt><dd>${money(l.qty*l.price)}</dd></div>`).join('')}${o.discount?`<div><dt>Descuento incluido · ${o.prize} %</dt><dd>−${money(o.discount)}</dd></div>`:''}<div><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>`;
+ return (recipe?'<small class="muted">Preparación</small>'+recipe:'')+`<dl>${o.lines.map(l=>`<div><dt>${l.qty} × ${esc(l.name)}</dt><dd>${money(l.qty*l.price)}</dd></div>`).join('')}${o.discount?`<div><dt>${o.beneficio?esc(o.beneficio):'Descuento incluido · '+o.prize+' %'}</dt><dd>−${money(o.discount)}</dd></div>`:''}<div><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>`;
 }
 function ordersPage(){
  const live=activeOrders(),past=data.orders.filter(o=>!live.includes(o));
@@ -980,7 +981,7 @@ document.addEventListener('pointermove',e=>{
   return;
  }
  if(hold&&!hold.open&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9){clearTimeout(hold.timer);hold=null}
- if(reduced.matches||frame)return;
+ if(reduced.matches||frame||e.pointerType==='touch'||document.documentElement.classList.contains('ahorro'))return;
  frame=requestAnimationFrame(()=>{
    frame=0;
    const item=modal.open?$('.zoom'):e.target.closest('.plastic,.stat');
@@ -1001,11 +1002,12 @@ function stop(e){
  }
 }
 document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);window.addEventListener('blur',stop);
+let consultando=false,proximaLectura=0,fallosRed=0;
 if(!caja.demo)setInterval(async()=>{
  const ready=()=>data&&!modal.open&&!$("#dulceDialog")?.open&&!submitting&&!drag&&!hold&&!document.hidden&&!view.query&&app.getAttribute('aria-busy')==='false'&&!document.activeElement.matches('input,select');
- if(!ready())return;
- const token=inFlight;
- try{const next=await caja.read(data.day===data.today?null:data.day);if(token===inFlight&&ready()&&JSON.stringify(next)!==JSON.stringify(data)){data=next;draw()}}catch{message('Sin conexión. Verifica los datos antes de vender.')}
+ if(!ready()||consultando||Date.now()<proximaLectura)return;
+ consultando=true;const token=inFlight;
+ try{const next=await caja.read(data.day===data.today?null:data.day);fallosRed=0;if(token===inFlight&&ready()&&JSON.stringify(next)!==JSON.stringify(data)){data=next;draw()}}catch{proximaLectura=Date.now()+Math.min(60000,4000*2**(++fallosRed));message('Sin conexión. Verifica los datos antes de vender.')}finally{consultando=false}
 },8000);
 
 Dulce.init(()=>({role:data.admin?'admin':'personal',d:data,query:question=>caja.save('asistente',{question})}),(a,id,rank)=>{

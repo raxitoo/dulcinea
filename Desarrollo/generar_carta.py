@@ -27,6 +27,10 @@ animacion=recurso('movimiento.js').replace("'assets/'+name+'.png'",'('+json.dump
 html=html.replace('<link rel="stylesheet" href="/assets/intro.css">','<style>'+recurso('intro.css')+'</style>')
 html=html.replace('<script src="/assets/ondas.js" data-portada></script>','<script data-portada>'+recurso('ondas.js')+'</script>')
 html=html.replace('<script defer src="/assets/movimiento.js"></script>','<script>'+animacion+'</script>')
+html=html.replace('<link rel="stylesheet" href="radio.css">','<style>'+(src/'radio.css').read_text()+'</style>')
+for lib in ['beneficios.js','radio.js']:
+    code=(src/lib).read_text().replace('const localTracks=null;', 'const localTracks='+(src/'seleccion.json').read_text()+';')
+    html=html.replace('<script src="'+lib+'"></script>','<script>'+code+'</script>')
 for n in ['dulciclientes.png','perfil.png','Dulcinea.png']:
     html=html.replace('/assets/'+n,embed('/assets/'+n))
 for t in ['"stock":','"cost":','"ref":','@prueba.invalid','@equipo.example.org','inicio.json','Accesos-personal']:

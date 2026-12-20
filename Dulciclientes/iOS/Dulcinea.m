@@ -11,7 +11,10 @@
 - (BOOL)application:(UIApplication *)app didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window=[[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
     UIViewController *controller=[UIViewController new];
-    WKWebView *page=[[WKWebView alloc] initWithFrame:self.window.bounds configuration:[WKWebViewConfiguration new]];
+    WKWebViewConfiguration *config=[WKWebViewConfiguration new];
+    config.allowsInlineMediaPlayback=YES;
+    config.mediaTypesRequiringUserActionForPlayback=0;
+    WKWebView *page=[[WKWebView alloc] initWithFrame:self.window.bounds configuration:config];
     controller.view=page;
     self.window.rootViewController=controller;
     [self.window makeKeyAndVisible];

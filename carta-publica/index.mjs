@@ -1,7 +1,24 @@
 // Único origen de precios, pedidos, descuentos y disponibilidad.
 const aws='https://dulcinea.amplify.app'
-const assets=/^\/assets\/(?:Nunito-(?:300|400|700)\.ttf|(?:cristal|intro)\.css|(?:dulce|movimiento|ondas)\.js|(?:dulciclientes|perfil|192|Dulcinea|monograma|logo)\.png)$/
-const menu=/^\/carta\/(?:192\.png|Dulcinea\.png|app\.webmanifest|carta\.(?:css|js)|sw\.js|(?:cervezas|bebidas|licores|portada|granizados|peceras|simbolo)\.jpg)$/
+import {html,pistas} from './inicio.mjs'
+const csp="default-src 'self'; script-src 'self' https://open.spotify.com https://*.spotifycdn.com https://*.scdn.co; frame-src https://open.spotify.com; img-src 'self' blob: data: https://i.scdn.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+const portadas=new Map()
+async function caratula(id){
+ if(!pistas.has(id))return problema(404,'Tema no disponible.')
+ try{
+  let item=portadas.get(id)
+  if(!item||item.vence<Date.now()){
+   const url='https://open.spotify.com/oembed?url='+encodeURIComponent('https://open.spotify.com/track/'+id)
+   const r=await fetch(url,{signal:AbortSignal.timeout(3600),redirect:'error'})
+   if(!r.ok)throw Error()
+   const image=(await r.json()).thumbnail_url
+   if(!/^https:\/\/i\.scdn\.co\/image\/[a-z0-9]+$/.test(image))throw Error()
+   item={image,vence:Date.now()+1800000}
+   portadas.set(id,item)
+  }
+  return Response.json({image:item.image},{headers:{'Cache-Control':'public, max-age=1800, s-maxage=1800'}})
+ }catch{return Response.json({image:null},{headers:{'Cache-Control':'public, max-age=45'}})}
+}
 const media=/^\/carta\/(?:foto\/\d+|qr\/(?:breb|nequi))\/[a-f0-9]{64}$/
 const problema=(status,error)=>Response.json({error},{status,headers:{'Cache-Control':'no-store'}})
 export default { async fetch(request){
@@ -9,10 +26,17 @@ export default { async fetch(request){
  const path=['/','/carta','/carta/'].includes(pathname)?'/carta/':pathname
  const escritura=['/carta/pedido','/carta/giro'].includes(path)
  const datos=path==='/carta/datos'||escritura
- if(!datos&&path!=='/carta/'&&!assets.test(path)&&!menu.test(path)&&!media.test(path))return problema(404,'Sección no disponible.')
+ if(path==='/carta/'&&['GET','HEAD'].includes(request.method)){
+  return new Response(request.method==='HEAD'?null:html,{headers:{
+   'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
+   'Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':csp,'Cache-Control':'public, max-age=0, s-maxage=30, must-revalidate'
+  }})
+ }
+ if(path.startsWith('/carta/portada/')&&request.method==='GET')return caratula(path.slice('/carta/portada/'.length))
+ if(!datos&&!media.test(path))return problema(404,'Sección no disponible.')
  if(escritura?request.method!=='POST':!['GET','HEAD'].includes(request.method))return problema(405,'Método no válido.')
  if(datos&&request.headers.get('x-carta')!=='1')return problema(403,'Abre la carta de nuevo.')
- const h=new Headers({'User-Agent':'Dulciclientes/8.0 (+https://dulcinea.amplify.app/carta/)'})
+ const h=new Headers({'User-Agent':'Dulciclientes/9.0 (+https://dulcinea.amplify.app/carta/)'})
  if(datos)h.set('X-Carta','1')
  let body
  if(escritura){
@@ -28,7 +52,7 @@ export default { async fetch(request){
   if(id)h.set('Cookie',id[1])
  }
  try{
-  const resp=await fetch(aws+path,{method:request.method,headers:h,body,redirect:'manual'})
+  const resp=await fetch(aws+path,{method:request.method,headers:h,body,redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(escritura?14000:7800)})
   if(resp.status>=300&&resp.status<400)return problema(502,'Vuelve a abrir la carta.')
   const out=new Headers({'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'private, no-store'})
   for(const k of ['content-type','content-security-policy','x-frame-options'])if(resp.headers.has(k))out.set(k,resp.headers.get(k))

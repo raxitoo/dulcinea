@@ -5,12 +5,15 @@ const plantillas={entrada:await html('assets/entrada.html'),equipo:await html('c
  .replaceAll('href="192.png"','href="/carta/192.png"')
  .replace('href="app.webmanifest"','href="/carta/app.webmanifest"')
  .replace('href="carta.css"','href="/carta/carta.css"')
+ .replace('href="radio.css"','href="/carta/radio.css"')
+ .replace('src="beneficios.js"','src="/carta/beneficios.js"')
+ .replace('src="radio.js"','src="/carta/radio.js"')
  .replace('src="carta.js"','src="/carta/carta.js"')}
 await writeFile('.nube/plantillas.mjs','export default '+JSON.stringify(plantillas)+'\n')
 for(const carpeta of ['assets','carta']){
  const origen='app/'+carpeta, destino='public/'+carpeta
  await mkdir(destino,{recursive:true})
  for(const file of await readdir(origen)){
-  if(/\.(png|jpg|ttf|gif|js|css|webmanifest|svg|txt)$/.test(file))await copyFile(origen+'/'+file,destino+'/'+file)
+  if(file==="seleccion.json"||/\.(png|jpg|ttf|gif|js|css|webmanifest|svg|txt)$/.test(file))await copyFile(origen+'/'+file,destino+'/'+file)
  }
 }

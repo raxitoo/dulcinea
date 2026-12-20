@@ -94,9 +94,22 @@ function tintaDulcinea(canvas,original){
 if(typeof module!=='undefined') module.exports={secuencia,tintaDulcinea};
 else window.motion=(()=>{
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let animation=0;
+  let animation=0,relojCarga;
+  // La versión vertical usa el icono que ya está en la pantalla. No espera a que se descarguen los logotipos.
+  function vertical(){
+    const raiz=document.documentElement;
+    if(!document.querySelector('.escena .dn'))return;
+    raiz.classList.remove('preparando');
+    raiz.classList.add('saludoMovil');
+    let fin;
+    const terminar=()=>{clearTimeout(fin);raiz.classList.remove('saludoMovil');window.removeEventListener('pagehide',terminar)};
+    fin=setTimeout(terminar,1250);
+    window.addEventListener('pagehide',terminar,{once:true});
+  }
   function intro(replay=false){
     if((reduced.matches&&!replay)||document.querySelector('.intro'))return;
+    const info=window.ondasDulcinea;
+    if(info&&(info.movil.matches||info.ligero)&&!replay)return vertical();
     const portada=document.body.classList.contains('portada');
     const node=document.createElement('div'), screen=document.createElement('canvas');
     node.className='intro';
@@ -113,11 +126,14 @@ else window.motion=(()=>{
     document.body.classList.add('introducing');
     app.setAttribute('inert','');
     document.body.append(node);
-    let raf,finished=false,ola,delay;
+    let finished=false,ola,delay;
+    const reloj=info.reloj(frame);
     function finish(){
       if(finished)return;
       finished=true;
-      cancelAnimationFrame(raf);
+      reloj.cancelar();
+      window.removeEventListener('orientationchange',finish);
+      document.removeEventListener('visibilitychange',oculta);
       clearTimeout(delay);
       ola?.cancel();
       document.removeEventListener('keydown',stop);
@@ -131,6 +147,9 @@ else window.motion=(()=>{
     document.addEventListener('keydown',stop);
     window.addEventListener('pagehide',finish,{once:true});
     reduced.addEventListener?.('change',finish);
+    function oculta(){if(document.hidden)finish()}
+    document.addEventListener('visibilitychange',oculta);
+    window.addEventListener('orientationchange',finish,{once:true});
     node.addEventListener('click',finish);
     // Ningún retraso de red debe bloquear la elección del perfil.
     delay=setTimeout(finish,4600);
@@ -149,7 +168,7 @@ else window.motion=(()=>{
       const w=node.clientWidth,h=node.clientHeight;
       const W=Math.min(w,790),H=Math.min(h,Math.max(W*.8,180),620);
       const u=Math.min(W*.198,H*.25,154);
-      const scale=Math.min(window.devicePixelRatio||1,3,Math.sqrt(2400000/(W*H)));
+      const scale=Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(900000/(W*H)));
       screen.style.width=W+'px';screen.style.height=H+'px';
       screen.width=Math.round(scale*W);screen.height=Math.round(scale*H);
       c.setTransform(screen.width/W,0,0,screen.height/H,0,0);
@@ -169,7 +188,7 @@ else window.motion=(()=>{
       const ramp=v=>{const n=Math.max(0,Math.min(1,v));return n*n*(3-2*n)};
       function frame(now){
         if(finished)return;
-        begin??=now;
+        if(begin===undefined)begin=now;
         const t=reduced.matches?2:(now-begin)/1000;
         secuencia(c,mono,logo,W,H,t,true,portada);
         if(reduced.matches){clearTimeout(delay);delay=setTimeout(finish,1000);return}
@@ -187,10 +206,10 @@ else window.motion=(()=>{
           node.style.opacity=String(1-ramp((t-2.23)/.31));
           screen.style.transform=`scale(${1+.07*f})`;
         }
-        if(t<(portada?2.89:2.55))raf=requestAnimationFrame(frame);
+        if(t<(portada?2.89:2.55))reloj.pedir();
         else finish();
       }
-      raf=requestAnimationFrame(frame);
+      reloj.pedir();
     }).catch(finish);
   }
   // Los ocho dibujos del GIF se alternan cada 120 ms. Se conserva el archivo de
@@ -242,9 +261,10 @@ else window.motion=(()=>{
     }
   }
   function start(){
+    if(window.ondasDulcinea&&(window.ondasDulcinea.movil.matches||window.ondasDulcinea.ligero))return;
     const img=document.querySelector('.runner img');
     if(!img||reduced.matches||!img.complete||!img.naturalHeight)return;
-    cancelAnimationFrame(animation);
+    if(relojCarga)relojCarga.cancelar();
     if(!canvas){
       canvas=document.createElement('canvas');
       canvas.width=canvas.height=320;
@@ -264,13 +284,14 @@ else window.motion=(()=>{
 
         paint(((Math.max(now,t0)-t0)%960)/120);
 
-      animation=requestAnimationFrame(frame);
+      relojCarga.pedir();
     }
+    relojCarga=window.ondasDulcinea.reloj(frame);
     paint(0);canvas.hidden=false;img.classList.add('native-fallback');
-    animation=requestAnimationFrame(frame);
+    relojCarga.pedir();
   }
   function stop(){
-    cancelAnimationFrame(animation);
+    if(relojCarga)relojCarga.cancelar();
     if(canvas)canvas.hidden=true;
     document.querySelector('.runner img')?.classList.remove('native-fallback');
   }

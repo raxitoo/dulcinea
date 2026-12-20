@@ -39,6 +39,7 @@ public final class Dulcinea extends Activity {
         WebSettings prefs = page.getSettings();
         prefs.setJavaScriptEnabled(true);
         prefs.setDomStorageEnabled(true);
+        prefs.setMediaPlaybackRequiresUserGesture(false); // Radio se inicia desde el monograma.
         prefs.setAllowFileAccess(false);
         prefs.setAllowContentAccess(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -47,8 +48,8 @@ public final class Dulcinea extends Activity {
                 Uri u = request.getUrl();
                 if (allowed(u)) return false;
                 if (!"https".equals(u.getScheme()) || u.getUserInfo()!=null || u.getHost()==null) return true;
-                if (!request.isForMainFrame()) return true;
-                if ("wa.me".equals(u.getHost())) {
+                if (!request.isForMainFrame()) return !("open.spotify.com".equals(u.getAuthority()) && u.getPath()!=null && u.getPath().startsWith("/embed/"));
+                if ("wa.me".equals(u.getHost()) || "open.spotify.com".equals(u.getHost())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, u)); return true; }
                     catch (android.content.ActivityNotFoundException ignored) { return false; }
                 }

@@ -1,25 +1,25 @@
-# Instalar Dulcinea V8
+# Instalar Dulcinea V9
 
 <img src="app/assets/192.png" width="76" alt="Ícono de Dulcinea"> <img src="app/assets/perfil.png" width="76" alt="Foto del perfil">
 
 La aplicación siempre consulta el servidor de AWS. Necesitas internet. El equipo puede usar su acceso aunque el computador de la oficina esté apagado.
 
-| Para quién | Carpeta de V8.zip | Enlace directo |
+| Para quién | Carpeta de V9.zip | Enlace directo |
 | --- | --- | --- |
 | Dueño y personal | `Administracion-y-Personal` | [Caja de Dulcinea](https://dulcinea.amplify.app/) |
 | Clientes | `Clientes` | [Dulciclientes](https://dulciclientes.amplify.app/) |
 
-Primero comprueba el [estado del servidor](https://dulcinea.amplify.app/salud). Debe aparecer `{"ok":true,"version":8}`. Si acabas de abrir el negocio, sigue la [guía de primera activación](AMPLIFY.md#2-vincular-el-teléfono-de-administración). En la portada, el sombrero de capitán abre Adminea y el garfio abre Dulcipersonal. En comercios con un terminal compartido, cierra sesión al terminar el turno.
+Primero comprueba el [estado del servidor](https://dulcinea.amplify.app/salud). Debe aparecer `{"ok":true,"version":9}`. Si acabas de abrir el negocio, sigue la [guía de primera activación](AMPLIFY.md#2-vincular-el-teléfono-de-administración). En la portada, el sombrero de capitán abre Adminea y el garfio abre Dulcipersonal. En comercios con un terminal compartido, cierra sesión al terminar el turno.
 
 ## Descarga y comprobación
 
-También puedes obtener los [instaladores por separado](Descargas/README.md). Para tener los paquetes de todas las plataformas usa el archivo **V8.zip** entregado con esta versión. En Windows abre PowerShell en la carpeta de descarga y comprueba el archivo antes de extraerlo.
+También puedes obtener los [instaladores por separado](Descargas/README.md). Para tener los paquetes de todas las plataformas usa el archivo **V9.zip** entregado con esta versión. En Windows abre PowerShell en la carpeta de descarga y comprueba el archivo antes de extraerlo.
 
 ```powershell
-Get-FileHash -LiteralPath .\V8.zip -Algorithm SHA256
+Get-FileHash -LiteralPath .\V9.zip -Algorithm SHA256
 ```
 
-El resultado del paquete original, sin importar mayúsculas, debe ser `7e75aff02bc544cfadb612ad8ce846a1e542203dafa6cfdb77991dc649a5027f`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
+El resultado del paquete original, sin importar mayúsculas, debe ser `fe1d2b4e1eab367fce75dd3d1342a09fc00b3cc88cfbc53a31d924ce872271aa`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
 
 ## iPhone y iPad
 

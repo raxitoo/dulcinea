@@ -1,0 +1,79 @@
+.agua{position:absolute;overflow:hidden}.agua svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 7px #fc0056aa) drop-shadow(-6px 3px 27px #ef1a70a1)}
+.agua g{transform-origin:50% 53%;animation:onda 7.2s ease-in-out infinite alternate}.agua #sur{animation-direction:alternate-reverse;animation-duration:8.7s}
+@keyframes onda{from{transform:rotate(-8deg) scale(1.03) translateX(-2%)}to{transform:rotate(9deg) scale(1.11) translateX(5%)}}
+
+.introducing{overflow:hidden}
+.intro{position:fixed;inset:0;z-index:2100;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(80% 54% at 3% -3%,#80003499,transparent),radial-gradient(72% 38% at 96% 103%,#9b0c5488,transparent),linear-gradient(120deg,#12030d,#030203 66%,#0e020d)}
+.intro .agua{inset:-9%;opacity:.88;mask-image:radial-gradient(ellipse,#000 51%,transparent 74%)}
+@media(min-width:790px) and (orientation:landscape){
+ .portada.introducing .escena .agua{mask-image:radial-gradient(ellipse,#000 49%,transparent 70%)}
+}
+.intro:before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse closest-side,#190410f5 0%,#15020ce8 40%,#0b010760 84%,transparent)}
+.intro:after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse closest-side,#ed005838,transparent 80%);animation:destelloDN 1.4s .23s ease-out both}
+.intro canvas{display:block;z-index:2;position:relative;max-width:100%;will-change:transform,opacity}
+.portada .intro{background:transparent}
+.preparando .portada .copy,.preparando .portada .dn,.portada.introducing:not(.aterrizando) .copy,.portada.introducing:not(.aterrizando) .dn{opacity:0}
+.portada.introducing .dn{animation-play-state:paused}
+.portada.introducing .escena .agua{will-change:transform,opacity}
+@media(orientation:portrait){
+ .portada.introducing .escena .agua{mask-image:radial-gradient(ellipse,#000 49%,transparent 73%)}
+}
+.portada.aterrizando .copy>*{animation:saludarDN .52s cubic-bezier(.17,.8,.28,1) both}
+.portada.aterrizando .copy h1{animation-delay:.045s}
+.portada.aterrizando .copy nav{animation-delay:.15s}
+.portada.aterrizando .escena .dn{animation:recibirDN .45s .16s cubic-bezier(.13,.85,.25,1) both}
+@keyframes recibirDN{from{opacity:0;transform:translateY(-4%) scale(.65) rotate(13deg)}to{opacity:1;transform:translateY(-4%) scale(1) rotate(-7deg)}}
+@keyframes saludarDN{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@keyframes destelloDN{0%,100%{opacity:0;transform:scale(.52)}40%{opacity:1;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.intro:after,.agua g,.portada.aterrizando .copy>*,.portada.aterrizando .escena .dn{animation:none}}
+/* Entrada a la carta. Las categorías se cargan detrás del monograma. */
+body.porton{overflow:hidden;background:#0e020a}
+body.porton>:not(#bienvenida,.intro,noscript){visibility:hidden!important;pointer-events:none}
+#bienvenida{position:fixed;inset:0;isolation:isolate;overflow:hidden;z-index:2000;background:radial-gradient(62% 48% at 0 6%,#790027a3,transparent),radial-gradient(62% 44% at 100% 104%,#930541ab,transparent),radial-gradient(42% 45% at 50% 50%,#540e2b80,transparent),linear-gradient(145deg,#160510,#040203 61%,#11020a)}
+#bienvenida .agua{width:max(111vw,85vh);height:max(83vw,111vh);left:50%;top:50%;translate:-50% -50%;mask-image:radial-gradient(ellipse,#000 43%,transparent 72%)}
+#bienvenida .dn{display:block;padding:0;position:absolute;top:50%;left:50%;translate:-50% -50%;width:clamp(128px,min(46vw,32vh),286px);aspect-ratio:1;border:0;border-radius:25%;box-shadow:0 30px 64px -16px #000b,0 0 62px -3px #ff007981;background:transparent;overflow:visible;transition:scale .24s cubic-bezier(.3,1.7,.4,1);touch-action:manipulation;cursor:pointer}
+#bienvenida .dn img{display:block;width:100%;height:100%;border-radius:inherit;pointer-events:none;transition:scale .26s}
+#bienvenida .dn:before,#bienvenida .dn:after{content:'';position:absolute;inset:0;z-index:-1;border:1.5px solid #ffcee56e;border-radius:inherit;box-shadow:0 1px 8px #f800685c,inset 0 -2px 8px #ffe7bf3a;animation:ecoDN 3.6s infinite ease-out}
+#bienvenida .dn:after{animation-delay:1.8s}
+#bienvenida .dn:hover img{scale:1.045}
+#bienvenida .dn:active img{scale:.92}
+#bienvenida .dn:focus-visible{outline:3px solid #ffe9c7;outline-offset:9px}
+@keyframes ecoDN{0%{transform:scale(.96);opacity:0}18%{opacity:.64}100%{transform:scale(1.62);border-radius:47%;opacity:0}}
+@media(prefers-reduced-motion:reduce){#bienvenida .dn:before,#bienvenida .dn:after{animation:none}}
+
+#bienvenida[hidden]{display:none!important}
+#bienvenida .luzDN{position:absolute;top:calc(50% + min(26vw,19vh));right:calc(50% + min(31vw,24vh));background:#ffe1a2;width:14px;height:18px;clip-path:polygon(50% 0,60% 32%,70% 42%,100% 50%,70% 58%,60% 68%,50% 100%,40% 68%,30% 58%,0% 50%,30% 42%,40% 32%);animation:pulsoDN 2.8s ease-in-out infinite alternate}
+#bienvenida .luzDN.otra{top:calc(50% - min(31vw,23vh));left:calc(50% + min(27vw,19vh));animation-delay:-2.1s}
+#bienvenida .dn img{animation:quietudDN 4.7s ease-in-out infinite alternate}
+.preparando #bienvenida .dn,.introducing:not(.aterrizando) #bienvenida .dn{opacity:0;animation:none}
+.aterrizando #bienvenida .dn{animation:recibirCarta .46s .16s cubic-bezier(.17,.86,.25,1) both}
+@keyframes recibirCarta{from{opacity:0;transform:scale(.65) rotate(13deg)}to{opacity:1;transform:rotate(-4deg)}}
+@keyframes quietudDN{from{transform:rotate(-4deg)}to{transform:rotate(3deg)}}
+@keyframes pulsoDN{from{opacity:.35;transform:scale(.68)}to{opacity:.9;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#bienvenida .dn,#bienvenida .dn img,#bienvenida .luzDN{animation:none;transition:none}}
+/* Animación vertical en dos capas. El botón queda disponible desde el primer toque. */
+@media(orientation:portrait){
+ .portada .escena .agua,#bienvenida .agua{inset:-5%;width:auto;height:auto;translate:none;mask-image:none;pointer-events:none}
+ .portada .escena .agua svg{filter:none;overflow:hidden;display:block}
+ .portada .agua g{animation:olasSuaves 8s steps(425) infinite alternate}
+ .portada .escena .dn,#bienvenida .dn img{animation:none;box-shadow:0 8px 28px #85043d47}
+ #bienvenida .dn:before,#bienvenida .dn:after{animation:none;opacity:0}
+ .portada #bienvenida .dn img{box-shadow:none}
+ .portada #bienvenida .dn:after{opacity:0;animation:ecoLigero 3.5s steps(185) infinite}
+ .saludoMovil .portada .escena .dn:not(button),.saludoMovil #bienvenida .dn img{animation:luzInicio 1.16s steps(60) both}
+ .saludoMovil .portada .copy{animation:saludarDN .42s steps(22) both}
+ .portada .escena .dn:not(button){transform:rotate(-5deg)}
+ .saludoMovil #bienvenida .dn{animation:none}
+ .saludoMovil #bienvenida .dn:after{animation:none}
+ .preparando .portada .copy,.preparando .portada .dn,.preparando #bienvenida .dn{opacity:1}
+}
+@keyframes luzInicio{0%{opacity:.24;transform:scale(.74) rotate(10deg)}65%{opacity:1;transform:scale(1.045) rotate(-7deg)}100%{opacity:1;transform:scale(1) rotate(-5deg)}}
+@keyframes olasSuaves{from{transform:translate(-2%,-2%)}to{transform:translate(3%,3%)}}
+@keyframes ecoLigero{0%{transform:scale(1);opacity:0}20%{opacity:.52}100%{transform:scale(1.36);opacity:0}}
+.ahorro .agua svg{filter:none}
+.ahorro .escena *, .ahorro #bienvenida .dn img,.ahorro #bienvenida .dn:before,.ahorro #bienvenida .dn:after{animation:none!important}
+.ahorro.saludoMovil .escena img.dn,.ahorro.saludoMovil #bienvenida .dn img{animation:luzInicio .62s steps(15) both!important}
+#bienvenida .dn img{transform:rotate(-5deg)}
+@media(prefers-reduced-motion:reduce){
+ html .portada .escena *, html #bienvenida .dn:after, html #bienvenida .dn:before,html #bienvenida .dn img{animation:none!important}
+}
