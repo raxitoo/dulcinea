@@ -16,7 +16,7 @@ export default { async fetch(request){
  if(datos)h.set('X-Carta','1')
  let body
  if(escritura){
-  if(request.headers.get('origin')!==origin||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return problema(403,'Abre el enlace oficial de la carta.')
+  if(!['https://dulciclientes.amplify.app',origin].includes(request.headers.get('origin'))||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return problema(403,'Abre el enlace oficial de la carta.')
   if(Number(request.headers.get('content-length'))>120000)return problema(413,'Pedido muy grande.')
   body=await request.text()
   if(body.length>120000)return problema(413,'Pedido muy grande.')

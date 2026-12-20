@@ -21,3 +21,24 @@ a svg.garfio{width:53%;height:53%}a:hover{filter:brightness(1.14);transform:tran
 @media(max-height:560px) and (orientation:landscape){main{grid-template-columns:40% 60%;grid-template-rows:auto}.escena{grid-area:1/1}.copy{grid-area:1/2;padding:52px 5vw 24px 0}h1{font-size:min(6.2vw,10.5vh);margin-bottom:21px}a{width:46px}}
 @media(max-height:635px) and (orientation:portrait){.escena{min-height:224px}h1{font-size:min(9.95vw,6.15vh)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Dos gotas, con distinta luz en cada borde. */
+.portada nav a,.portada nav a:first-child{
+ --tinte:255,45,134;position:relative;isolation:isolate;color:#fff6ed;
+ border:1px solid #ffffff80;
+ background:radial-gradient(ellipse 56% 21% at 43% 9%,#fffb,transparent 76%),
+  radial-gradient(ellipse 75% 40% at 51% 100%,rgba(var(--tinte),.95),transparent 100%),
+  radial-gradient(closest-side,#05020566 30%,#fff1 76%,#fff4 95%,#16030c44),
+  linear-gradient(154deg,rgba(var(--tinte),.56),#24071460 46%,#0e020768);
+ box-shadow:0 17px 24px -10px #000,0 5px 24px -6px rgba(var(--tinte),.6),
+ inset 0 1px 2px #fffd,inset 0 -2px 3px #fff9,inset -4px -4px 8px #fff2,
+ inset 0 -5px 10px rgba(var(--tinte),.62),inset 1px 2px 13px #fff2;
+ -webkit-backdrop-filter:blur(12px) saturate(172%);backdrop-filter:blur(12px) saturate(172%);
+ transition:transform .34s cubic-bezier(.21,1.65,.4,1)
+}
+.portada nav a:first-child{--tinte:255,174,76}
+.portada nav a:before,.portada nav a:after{position:absolute;content:"";border-radius:100%;pointer-events:none}
+.portada nav a:before{width:21%;height:7%;left:12%;top:14%;rotate:-42deg;background:#fffc;box-shadow:0 0 5px #fffe}
+.portada nav a:after{inset:7% 8% 6%;border-bottom:1.5px solid #fff9;rotate:-27deg}
+.portada nav svg{filter:drop-shadow(0 2px 2px #240618a6)}
+.portada nav a:hover{transform:translateY(-3px) scale(1.035)}
+.portada nav a:active{transform:scale(.91)}

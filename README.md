@@ -16,7 +16,11 @@ Los importes están en pesos colombianos. El calendario usa UTC−5. Una venta s
 
 En la portada de Dulcinea el sombrero de capitán identifica a Administración y el garfio a Personal. Mientras la sesión sea válida abre el panel asignado. En Wallet, administración puede registrar celulares con permiso del titular y consultar los fiados pagados en el historial. Desde el perfil se configura el teléfono público para solicitudes VIP.
 
-La carta tiene su propia dirección HTTPS en ChatGPT Sites. El intermediario de `carta-publica/index.mjs` solo sirve los recursos y operaciones de la carta de AWS. La base y la lógica de negocio siguen en Amplify. El intermediario reenvía los pedidos y la cookie de visitante, sin acceso a la sesión de caja. Al actualizar rutas o recursos de la carta revisa su lista de permisos y publica el intermediario por separado si cambia. Para usar solo AWS se mantiene el acceso directo a [la ruta pública en Amplify](https://dulcinea.amplify.app/carta/).
+[Dulciclientes](https://dulciclientes.amplify.app/) abre la misma animación que la caja y espera el toque en el monograma central. En la web, el teclado permite entrar con Tab y Entrar. El servidor de `carta-publica/` en AWS Amplify reenvía únicamente recursos de la carta, consultas públicas, giros y pedidos. Solo acepta la cookie del visitante. Las existencias, las ventas y los permisos los controla el servidor de [Dulcinea](https://dulcinea.amplify.app/).
+
+En Adminea, el calendario flotante consulta el detalle diario. Los granizados y las peceras se venden sin descontar existencias. Los costos aproximados llevan la etiqueta de referencia y se pueden corregir en Inventario. Para publicar un producto sin precio, edítalo y asigna el precio de venta.
+
+Las transiciones se sincronizan con la pantalla y respetan la opción de reducir el movimiento. La frecuencia efectiva depende del navegador, del dispositivo y del ahorro de batería.
 
 ## Producción en Amplify Gen 3
 

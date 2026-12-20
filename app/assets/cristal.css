@@ -187,3 +187,93 @@ body .aiOrb:focus-visible{outline:3px solid #ffdf91;outline-offset:3px}
  .filaFiel .product-name{gap:6px;font-size:.9rem}
  .filaFiel button{padding-inline:12px}
 }
+/* Cristal ahumado. El reflejo blanco se mantiene independiente del color de cada símbolo. */
+.ic-wine{--a:#ffb5c5;--b:#df315f;--c:#721332}
+.ic-cream{--a:#fff3ce;--b:#e9a476;--c:#905134}
+.ic-cyan,.ic-mint,.ic-violet{--a:#ffe7be;--b:#ee9760;--c:#90304b}
+.floatIcon,.symbol{
+ background:radial-gradient(ellipse 85% 74% at 54% 114%,#fff 0%,var(--a,#ffa8cb) 28%,transparent 66%),
+ linear-gradient(180deg,#0d0911 5%,#120c16 36%,var(--c,#720233) 75%,var(--b,#fa278a) 100%);
+ box-shadow:0 7px 13px -6px #050109df,inset 0 1px 1px #fff9,inset 1px 1px 2px #fff4,inset -1px -1px 2px #fff6,inset 0 -2px 3px var(--a,#ffe4cc),0 0 0 1px #08040875;
+ border-radius:28%;color:#fff4ee
+}
+.floatIcon:before{content:"";position:absolute;inset:2.8% 3.5% 46%;border-radius:30% 34% 70% 12%/56% 55% 50% 35%;background:linear-gradient(153deg,#ffffff6b,transparent 35%,#ffffff06 65%,#fff1);pointer-events:none}
+.floatIcon:after{border-top-color:#fff2;border-bottom-color:#fffb;border-left-color:#fff2;border-right-color:#fff2;border-radius:27%;inset:1px}
+.floatIcon .dglyph{width:61%!important;height:61%!important;filter:drop-shadow(0 1px 1px #190316c4) drop-shadow(0 0 4px #fff3);transform:translateY(-3%)}
+.top nav.dock5,#dockClient .dock5{
+ background:radial-gradient(ellipse at 20% -40%,#ffffff2b,transparent 55%),linear-gradient(155deg,#fff2,transparent 34%,#55082520),#110a13c7;
+ box-shadow:inset 1px 1.4px 2px #fff6,inset 0 -1px 2px #fff4,inset 0 0 8px #ffc5ed13,0 9px 36px #020005ab;
+ border-color:#fff3;padding:5px 7px;
+}
+.top nav.dock5 .lens,#dockClient .dock5:before{
+ top:4px;bottom:4px;background:linear-gradient(132deg,#fff4,#fee1ef09 45%,#fac9d855),radial-gradient(ellipse 60% 47% at 55% 100%,#ff428755,transparent);
+ box-shadow:inset 1px 1.5px 2px #fff9,inset 0 -1px 2px #fff5,0 0 5px #ff95ac26,0 5px 12px #11071566;
+ will-change:transform
+}
+.dock5 [aria-current] .floatIcon,#dockClient .dock5 button:first-child .floatIcon{box-shadow:inset 0 1px 2px #fff7,inset 0 -2px 3px #ffefd8,0 6px 15px -4px var(--b),0 1px 4px #fff5}
+.client5 .add,.client5 .quantity button,.cap .round:not(.cat),.stepper button,.tool:not(.mask),.calendarOrb,body button.aiOrb{
+ color:#fff4e7;background:radial-gradient(ellipse 74% 54% at 45% 116%,#ffe0e9,#fa1882b8 45%,transparent 94%),linear-gradient(165deg,#ffffff32,#34062644 35%,#140615a8 60%),#250f1cbb;
+ border:1px solid #ffded848;box-shadow:inset .5px 1.4px 1px #fff6,inset -1px -1px 1.6px #ffe0bc7a,inset 0 0 4px #ffd9dd2b,0 5px 13px #09000666;
+}
+.client5 .add,.stepper button{border-radius:35%}
+.client5 .add:disabled{filter:grayscale(1);opacity:.42}
+body button.aiOrb,.calendarOrb{backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%)}
+body button.aiOrb{background:radial-gradient(ellipse 57% 26% at 37% 11%,#fff9,#fff1 52%,transparent 57%),radial-gradient(ellipse 84% 56% at 49% 111%,#fff2ce 9%,#ff5099 39%,transparent 80%),linear-gradient(154deg,#9b154bab,#270416bd 54%,#ed075a8a);box-shadow:inset 0 1px 1px #fffb,inset 0 -1px 3px #fff9,inset 1px 0 6px #ff6dabbb,0 8px 17px #07010799}
+:is(.tool,.add,.stepper button,.calendarOrb,.aiOrb,.round,.primary,.subtle) svg{filter:drop-shadow(0 1px 1px #2b051340)}
+body :is(.primary,.btn:not(.ghost),#floating .pay){box-shadow:inset .5px 1.5px 2px #fff7,inset 0 -1.2px 2px #ffe4d491,0 5px 12px #07010757}
+button:active:not(:disabled){scale:.965}
+button{transition-property:transform,scale,box-shadow,background-color;transition-duration:.22s}
+body:has(dialog[open]) .calendarOrb,.introducing .calendarOrb,#app[aria-busy=true] .calendarOrb{display:none}
+.calendarOrb{
+ position:fixed;bottom:calc(83px + var(--safe));right:max(12px,2vw,env(safe-area-inset-right));
+ width:50px;height:50px;border-radius:50%;padding:0;z-index:38;display:grid;place-items:center;
+ background:radial-gradient(ellipse 64% 24% at 38% 11%,#fffff9a1,transparent 84%),radial-gradient(ellipse 66% 55% at 50% 108%,#fff5bf,#f59f36bd 42%,transparent 85%),linear-gradient(170deg,#6f47296b,#200f18cc 55%,#490f22c4);
+}
+.calendarOrb:before{content:'';position:absolute;inset:3px;border:1px solid #ffdfae50;border-radius:inherit}
+@media(min-width:560px){.calendarOrb{bottom:calc(11px + var(--safe));right:max(22px,3vw,env(safe-area-inset-right))}}
+@media(max-width:559px){.calendarOrb{height:45px;width:45px}body:has(.calendarOrb) main.wrap{padding-bottom:calc(158px + var(--safe))}}
+dialog:has(.agenda){max-width:min(94vw,445px);width:100%;padding:clamp(14px,4.4vw,24px);background:radial-gradient(ellipse at 98% 4%,#84093944,transparent 47%),linear-gradient(145deg,#33242edd,#160b15ed);border:1px solid #ffeafa40;box-shadow:var(--shine)}
+#modal .agenda{padding-top:8px}
+.mesElegir{display:grid;grid-template-columns:1.5fr 1fr auto;gap:7px;align-items:center;margin:6px 0 16px}
+.mesElegir select,.mesElegir button{min-width:0;width:100%;max-width:100%;padding:0 8px!important;appearance:none;font-size:1rem;line-height:1.2;height:42px;min-height:40px;border:1px solid #fff3;border-radius:17px;background:#ffffff0b;text-align:center;color:#fff2df}
+.mesElegir option{background:#21131f}
+.mesElegir button{color:#ffce8a;padding-inline:14px!important}
+.mesCuadricula{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px 3px}
+.mesCuadricula small{font-weight:700;text-align:center;font-size:.74rem;color:#debcc6;padding:1px 0 7px}
+.mesCuadricula button{height:clamp(34px,10.5vw,46px);font-size:.97rem;font-weight:700;position:relative;color:#ffefdc;border:1px solid transparent;border-radius:36%;display:grid;place-items:center;background:#ffffff08;font-variant-numeric:tabular-nums}
+.mesCuadricula button i{position:absolute;bottom:8%;height:3px;background:linear-gradient(90deg,#ff3383,#ffce94);border-radius:5px}
+.mesCuadricula button[aria-current]{border-color:#e9ac74b3}
+.mesCuadricula button[aria-pressed=true]{background:linear-gradient(151deg,#ff81af,#ae004e 54%,#fd2b82);box-shadow:inset 0 1.5px 2px #fffb,inset 0 -1.5px 3px #ffbb91,0 4px 11px #ff137e42;color:#fff}
+.mesCuadricula button:disabled{opacity:.26;cursor:default}
+.diaDetalle{margin:16px 0 13px;display:flex;align-items:center;justify-content:space-between;gap:9px;background:linear-gradient(130deg,#ffc39913,#ff7bba0b);padding:15px 13px;border:1px solid #ffe5c523;border-radius:19px}
+.diaDetalle div{display:grid;gap:4px;min-width:0}
+.diaDetalle div+div{text-align:right}
+.diaDetalle strong{font-size:clamp(1.1rem,5.4vw,1.6rem);letter-spacing:-.04em;line-height:1.2;overflow-wrap:anywhere}
+.diaDetalle span,.diaDetalle b{font-size:.8rem;line-height:1.28;color:#dcc8c9}
+.diaDetalle b{color:#ffc997}
+.agenda button.primary{width:100%;min-height:46px}
+.ilimitado{color:#efce99;font-size:.83rem}
+.costoNota{color:#ffcf9c;display:block;font-size:.72rem;margin-top:3px;line-height:1.2}
+#modal [hidden]{display:none!important}
+@media(max-width:560px){
+ .inventory-line.line{grid-template-columns:minmax(0,1.65fr) minmax(59px,.86fr) minmax(60px,.95fr) 16px;gap:6px;font-size:.81rem}
+ .inventory-line .product-name{gap:7px;overflow-wrap:anywhere}.inventory-line .floatIcon{--s:24px}
+ .inventory-line .ilimitado{font-size:.74rem}
+}
+@media(max-width:359px){.inventory-line .floatIcon{display:none}.inventory-line.line{font-size:.77rem;gap:4px}.inventory-line .ilimitado{font-size:.71rem}}
+@media(prefers-reduced-motion:reduce){button,.reflejo{transition:none!important}}
+
+@media(max-width:559px) {
+ body:has(.calendarOrb) .top nav.dock5{right:55px;max-width:calc(100% - 78px)}
+ body:has(.calendarOrb) .top nav.dock5 button{width:clamp(44px,14vw,69px)}
+ .calendarOrb{right:calc(50% - min(35vw + 36px,50% - 11px));bottom:calc(8.5px + var(--safe))}
+ body:has(.calendarOrb) main.wrap{padding-bottom:calc(112px + var(--safe))}
+}
+@media(max-height:640px){
+ #modal:has(.agenda){max-height:94dvh;padding:12px 15px}
+ #modal .agenda{padding-top:0}
+ .mesCuadricula{gap:3px}
+ .mesCuadricula button{height:30px;min-height:30px}
+ .diaDetalle{margin:8px 0;padding:9px}
+ .agenda button.primary{min-height:41px}
+}

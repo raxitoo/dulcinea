@@ -42,7 +42,7 @@
   if(portada)document.addEventListener('DOMContentLoaded',()=>{
     const agua=document.querySelector('.escena .agua');
     if(agua)dibujar(agua);
-    if(mostrar&&window.motion)window.motion.intro();
+    if((mostrar||document.getElementById('bienvenida'))&&window.motion)window.motion.intro();
     root.classList.remove('preparando');
   },{once:true});
 })();

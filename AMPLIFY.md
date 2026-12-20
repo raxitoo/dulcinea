@@ -1,6 +1,6 @@
 # Publicar Dulcinea en AWS Amplify Gen 3
 
-El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos PostgreSQL. Cada dispositivo se conecta al mismo entorno de producción. Puedes apagar el portátil una vez publicada la aplicación.
+Las dos aplicaciones de Ohio usan HTTPS y comparten una base de datos PostgreSQL administrada por Dulcinea. Cada dispositivo se conecta al mismo entorno de producción. Puedes apagar el portátil una vez publicada la aplicación.
 
 | Enlace | Uso |
 | --- | --- |
@@ -15,11 +15,13 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 2. En **Settings**, revisa la conexión de Git con **raxitoo/dulcinea**, rama **main**, y la carpeta raíz del repositorio. En **Deployments** abre el entorno **production**. El último despliegue debe corresponder al commit de Git que contiene la nueva versión. Un despliegue anterior con origen *Zip upload* puede seguir figurando como activo mientras el nuevo se compila.
 3. Si no aparece el commit, confirma que la integración de GitHub tenga acceso al repositorio y que la rama de producción sea **main**. Inicia un nuevo despliegue desde Git en la consola. Si prefieres la CLI de Gen 3 y ya tienes el proyecto conectado, desde un clon actualizado puedes ejecutar `aws amplifygen3 deploy --app dulcinea --env production` con el perfil y la región correctos. Es una publicación de producción y puede consumir créditos. No subas los instaladores como si fueran la web.
 4. `amplify.jsonc` define la instalación con `npm ci` y la compilación con el adaptador de Next.js. La salida es `.amplify`. El directorio `migrations` instala las tablas privadas del negocio en la base del entorno. Amplify gestiona el certificado HTTPS de la dirección que asignó.
-5. Abre **Estado**. El resultado esperado es `{"ok":true,"version":7}`. Compruébalo también desde el teléfono con datos móviles. Si falla, resuélvelo antes de registrar ventas.
+5. Abre **Estado**. El resultado esperado es `{"ok":true,"version":8}`. Compruébalo también desde el teléfono con datos móviles. Si falla, resuélvelo antes de registrar ventas.
+
+El sitio **dulciclientes** usa el directorio raíz `carta-publica` de la misma rama, con el adaptador definido en su propio `amplify.jsonc`. Las consultas públicas pasan al servidor central por HTTPS. El sitio de clientes no recibe las variables privadas de la caja. Tras un cambio revisa ambos despliegues. Es normal que el segundo espere en la cola si la cuenta admite una sola compilación a la vez.
 
 ## 2. Vincular el teléfono de administración
 
-1. Para este negocio, las cuentas ya existen. Abre **Activación inicial** con el correo, la contraseña y el código de administración que elegiste. Pulsa **Mostrar mi QR** y agrega la cuenta en Google Authenticator. Si usas el mismo dispositivo, abre **Clave para copiar** e introduce la clave en la opción basada en tiempo.
+1. Si el sombrero te pide los seis dígitos del autenticador, ya tienes el vínculo y puedes pasar al punto 3. Si te pide vincularlo, abre **Activación inicial** con el correo, la contraseña y el código de administración que elegiste. Pulsa **Mostrar mi QR** y agrega la cuenta en Google Authenticator. Si usas el mismo dispositivo, abre **Clave para copiar** e introduce la clave en la opción basada en tiempo.
 2. Guarda la clave en un lugar privado. Ingresa los seis dígitos y toca **Activar Adminea** antes de cinco minutos. Si se vence el formulario, vuelve al enlace de activación. El código de administración se consume al confirmar la vinculación.
 3. A partir de entonces entra en **Caja** y elige el sombrero de capitán para Administración o el garfio para Personal. La sesión verificada abre directamente el panel durante 12 horas. Cierra sesión en los equipos compartidos. Los códigos de seis dígitos son de un solo uso.
 4. Los identificadores del equipo funcionan dentro de la app. En el primer ingreso cada empleado debe definir una contraseña nueva. En **Personal**, desde la pantera, puedes desactivar accesos o restablecer claves. Asigna una clave distinta a cada empleado antes de entregarle el acceso. El personal registra ventas, fiados y pedidos.
@@ -29,7 +31,8 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 
 - En **Inventario**, pulsa **Agregar producto**. Elige una sección de la carta, indica precio y existencias, o venta bajo pedido. Oculto conserva la referencia solo en caja.
 - En **Dulciclientes · VIP y carta** escribe el WhatsApp del negocio. El número será público. El botón VIP prepara una solicitud de reserva con hora de Colombia para que el cliente la envíe. La reserva depende de la confirmación de la barra.
-- **Inventario** incluye las 36 referencias de la carta. Los productos físicos empiezan en cero, los costos en cero y los preparados se manejan bajo pedido. Haz el conteo real, revisa los precios y carga costos y fotos antes de abrir. Los movimientos de las demos y las instalaciones locales no se importan. Si ya tienes una caja activa en otro servidor, conserva un respaldo y prepara una migración privada antes del cambio.
+- **Inventario** reúne 40 referencias iniciales. Una instalación nueva comienza con cantidades y costos en cero. Compáralos con el conteo de tu negocio y las facturas. Una referencia con precio de venta en cero solo aparece en administración. Los granizados y las peceras están siempre disponibles. En los demás productos, revisa las unidades, la presentación y el origen de cada costo antes de usar los márgenes.
+- **Calendario** abre la venta, las unidades y los gastos de cada día. Pulsa el día y luego **Ver ventas** para ir al detalle. Solo administración puede hacerlo. Los informes siguen en Wallet.
 - **Perfil**, **QR de cobro** acepta las imágenes oficiales de Nequi y Bre-B. Verifica destinatario, importe y recepción en la cuenta de cobro. Los registros de tarjeta, efectivo, PayPal, Nequi y Bre-B describen el pago confirmado por el operador. No se procesan tarjetas ni se consulta al banco.
 - **Perfil**, **Dulciclientes** permite activar los pedidos y, por separado, la ruleta. Empiezan en pausa. Los premios son 5 %, 10 % o 15 % del precio base de los granizados. El límite se guarda por cookie del navegador y día de Colombia. Una ventana privada o borrar cookies puede permitir otro giro. Verifica el cumplimiento de las condiciones de tu promoción.
 - **Inicio**, **Pedidos** muestra las órdenes de la carta. La venta y el descuento de inventario se registran al confirmar la entrega. Revisa existencia, pago y edad cuando corresponda. Si cancelas antes de entregar no se crea una venta.

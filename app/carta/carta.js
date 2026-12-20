@@ -1,5 +1,34 @@
 'use strict';
 (()=>{
+// La carta se abre exclusivamente desde el monograma, también al relanzar la app.
+const entrada=document.getElementById('bienvenida');
+let saliendo=false;
+function volverAlInicio(){
+ if(!entrada||!entrada.hidden)return;
+ document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+ document.body.classList.add('porton','portada');
+ entrada.hidden=false;
+ window.scrollTo(0,0);
+ window.motion?.intro();
+}
+window.addEventListener('pageshow',ev=>{if(ev.persisted)volverAlInicio()});
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)volverAlInicio()});
+}
+if('launchQueue' in window)window.launchQueue.setConsumer(volverAlInicio);
+entrada?.querySelector('button').addEventListener('click',()=>{
+ if(saliendo||document.body.classList.contains('introducing'))return;
+ saliendo=true;
+ const abrir=()=>{
+  entrada.hidden=true;
+  document.body.classList.remove('porton','portada');
+  window.dispatchEvent(new Event('resize'));
+  document.querySelector('header button')?.focus({preventScroll:true});
+  saliendo=false;
+ };
+ if(!entrada.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return abrir();
+ entrada.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.09)'}],{duration:300,easing:'ease-in'}).finished.then(abrir,abrir);
+});
 const demoCatalog=null; // El empaquetador sustituye esta línea solo en la prueba local.
 const demo=Array.isArray(demoCatalog), day=()=>new Date(Date.now()-18000000).toISOString().slice(0,10);
 const $=s=>document.querySelector(s), sheet=$('#sheet');

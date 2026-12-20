@@ -2,6 +2,8 @@
 /* Componentes compartidos. El navegador solo usa los datos que le entrega la sesión actual. */
 const Dulce=(()=>{
 const solid={
+ sales:'M10.6 1h2.8v2.2c2.5.1 4.5 1 6 2.2l-2 3.1c-1.3-.9-2.6-1.5-4-1.7v3.5c4.3.9 6.7 2.2 6.7 5.5 0 3.2-2.6 5.2-6.7 5.5V23h-2.8v-1.9a14 14 0 0 1-7-2.8L6 15a12 12 0 0 0 4.6 2.4v-3.7C6 12.6 4 11.4 4 8.1c0-2.9 2.4-4.9 6.6-5ZM10.6 6.6C7.8 6.8 7.5 9 10.6 9.7Zm2.8 7.6v3.4c3-.2 3.1-2.7 0-3.4Z',
+ calendar:'M5 3h1V2a1.2 1.2 0 0 1 2.4 0v1h7.2V2A1.2 1.2 0 0 1 18 2v1h1a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm-.8 6v10q0 .8.8.8h14q.8 0 .8-.8V9Zm2.5 2.1H9v2.3H6.7Zm4.2 0h2.3v2.3h-2.3Zm4.2 0h2.3v2.3h-2.3Zm-8.4 4H9v2.3H6.7Zm4.2 0h2.3v2.3h-2.3Z',
  grid:'M3 5.5A2.5 2.5 0 0 1 5.5 3h3A2.5 2.5 0 0 1 11 5.5v3A2.5 2.5 0 0 1 8.5 11h-3A2.5 2.5 0 0 1 3 8.5Zm10 0A2.5 2.5 0 0 1 15.5 3h3A2.5 2.5 0 0 1 21 5.5v3a2.5 2.5 0 0 1-2.5 2.5h-3A2.5 2.5 0 0 1 13 8.5ZM3 15.5A2.5 2.5 0 0 1 5.5 13h3a2.5 2.5 0 0 1 2.5 2.5v3A2.5 2.5 0 0 1 8.5 21h-3A2.5 2.5 0 0 1 3 18.5Zm10 0a2.5 2.5 0 0 1 2.5-2.5h3a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-2.5 2.5h-3a2.5 2.5 0 0 1-2.5-2.5Z',
  user:'M12 2a4.75 4.75 0 1 0 0 9.5A4.75 4.75 0 1 0 12 2ZM3 19.4C3 15.5 7 13 12 13s9 2.5 9 6.4c0 2-1.85 2.2-9 2.2s-9-.2-9-2.2Z',
  team:'M8.5 3a4.3 4.3 0 1 0 0 8.6 4.3 4.3 0 0 0 0-8.6ZM1 19c0-3.4 3.5-5.8 7.5-5.8s7.5 2.4 7.5 5.8c0 1.4-1 1.8-7.5 1.8S1 20.4 1 19ZM14 4a4 4 0 1 1-.5 6.7A6 6 0 0 0 14 4Zm1 9c5-1 8 2.7 8 5.8 0 1.4-.8 2-5.6 2 .8-3.4-.6-6.2-2.4-7.8Z',
@@ -28,7 +30,7 @@ const outline={
  search:'M17.8 10.2a7.6 7.6 0 1 1-15.2 0 7.6 7.6 0 0 1 15.2 0Zm-2.1 5.5 5.6 5.6',
  history:'M3 12a9 9 0 1 0 2-6L3 8m0-5v5h5m4-1v5l3 2'
 };
-const hues={grid:'rose',sales:'cyan',box:'gold',wallet:'mint',card:'violet',sparkle:'aurora',beer:'gold',bottle:'violet',bowl:'rose',ice:'cyan',soda:'mint',extras:'coral',bars:'cyan',coin:'gold',bag:'rose',wheel:'coral',history:'mint',user:'violet',team:'mint',plus:'rose'};
+const hues={grid:'rose',sales:'gold',box:'wine',wallet:'cream',card:'rose',sparkle:'aurora',beer:'gold',bottle:'wine',bowl:'rose',ice:'rose',soda:'cream',extras:'coral',bars:'cyan',coin:'gold',bag:'rose',wheel:'gold',history:'cream',user:'cream',team:'gold',plus:'rose'};
 const svg=(n,size=22)=>`<svg class="dglyph" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="${solid[n]?'currentColor':'none'}" stroke="${solid[n]?'none':'currentColor'}" stroke-width="${['plus','close','minus','send'].includes(n)?2.65:2}" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round"><path d="${solid[n]||outline[n]||solid.sparkle}"/></svg>`;
 const tile=(n,h=hues[n]||'rose')=>`<span aria-hidden="true" class="floatIcon ic-${h}">${svg(n)}</span>`;
 const glyph=(n,size=20)=>solid[n]||outline[n]?svg(n,size):'';

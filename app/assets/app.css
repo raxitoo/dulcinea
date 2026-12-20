@@ -610,3 +610,48 @@ label.tick{display:flex;align-items:center}
 
 #saleExtras label{display:flex;gap:10px;align-items:center;margin-top:7px;min-height:32px;font-weight:400}
 #saleExtras b{font-size:.83rem;color:#f5c779;margin-left:auto}#saleExtras input{margin:0}
+/* DULCICARD. Base de metal cepillado, guilloché y una lámina óptica móvil. */
+.plastic,.zoom .plastic{
+ border:1px solid transparent;border-radius:clamp(20px,2vw,29px);
+ background:linear-gradient(122deg,#44112d,#69053f 40%,#250821 82%) padding-box,
+ conic-gradient(from 75deg,#fffbd0,#be2263,#ffbec8,#692120,#fffda7,#ff7897,#ffdae9,#491731,#fffad6) border-box;
+ box-shadow:inset 0 2px 1px #fff6,inset 0 -3px 3px #fee6bc55,0 2px 2px #b27071,0 5px 10px #09000577,0 23px 46px -17px #9e003c85;
+ transform-style:flat;contain:paint;
+}
+.metal,.plastic:before,.plastic:after{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.metal{z-index:-1;
+ background:
+  radial-gradient(ellipse 88% 95% at -8% 78%,#160914 8%,#20031eca 47%,transparent 80%),
+  linear-gradient(25deg,#38061fe5 0%,#520436aa 20%,transparent 53%),
+  radial-gradient(ellipse 69% 100% at 98% 96%,#430427 28%,transparent 71%),
+  radial-gradient(ellipse 93% 150% at 70% 130%,transparent 49%,#fd187d80 52%,#ffc6aabb 53%,#ec0a8099 54%,transparent 62%),
+  linear-gradient(117deg,#9c094e 0%,#ec1f77 7%,#7c073f 20%,#2c081e 39%,#ae0049 49%,#fa1883 58%,#ffcb8d 65%,#c6675a 70%,#601742 80%,#190817);
+}
+.metal:before{content:"";position:absolute;inset:-10%;opacity:.52;background:repeating-linear-gradient(122deg,#fff7e922 0px,transparent .9px,#50031c20 1.4px,transparent 2.3px,transparent 3.6px);mix-blend-mode:overlay}
+.hilos{width:100%;height:100%;fill:none;stroke:#fff3d7;stroke-width:1;opacity:.32;position:absolute;inset:0;mask-image:linear-gradient(97deg,transparent 14%,#000 53%,#000a 92%,transparent)}
+.hilos path:nth-child(5n){stroke-width:2.1;stroke:#ffec9b}
+.reflejo{position:absolute;inset:-26%;transition:transform .22s ease-out;
+ background:linear-gradient(115deg,transparent 18%,#fff5d71a 27%,transparent 29%,transparent 46%,#ffe7a832 56%,#fff7f26e 59%,transparent 61%,#ffbda917 64%,transparent 73%);
+ mix-blend-mode:screen}
+.plastic:before{content:"";z-index:0;background:linear-gradient(155deg,#fffbfc3d 0%,#ffffff05 37%,transparent 37.4%),radial-gradient(ellipse at 39% 170%,#ffe78f6b,transparent 54%)}
+.plastic:after{content:"";inset:1px;z-index:3;box-shadow:inset .6px 1px 1.7px #ffefdeab,inset 0 -2px 3px #ffc4975e,inset -2px 0 3px #fff5,inset 0 0 13px #fff5ef18;border-radius:inherit}
+.card-top,.card-bottom{position:relative;z-index:1}
+.card-top .card-brand{mix-blend-mode:normal;filter:drop-shadow(0 1px 0 #a84050) drop-shadow(0 2px 4px #450020a8)}
+.card-brand img{filter:saturate(.83) brightness(1.05)}
+.chip{filter:drop-shadow(0 1px 1px #340411) drop-shadow(0 -1px .5px #ffffe8a1)}
+.card-label,.card-bottom strong{text-shadow:0 1px 1px #37061e,0 2px 8px #3a032d9e}
+.visa{color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(150deg,#fff4c6 17%,#db9346 31%,#ffdf94 43%,#fffde0 56%,#f1a25b 81%);text-shadow:none;filter:drop-shadow(0 1px 1px #340411b0)}
+#modal .zoom .plastic{aspect-ratio:1.68}
+@media(prefers-reduced-motion:no-preference){
+ .plastic .metal:after{content:"";position:absolute;inset:-60%;background:linear-gradient(111deg,transparent 44%,#ffffff04 46%,#fffade46 50%,transparent 55%);animation:brilloPlastico 8s infinite;will-change:transform}
+ @keyframes brilloPlastico{0%{transform:translate3d(-53%,0,0)}33%,100%{transform:translate3d(53%,0,0)}}
+}
+
+/* El negro de la firma original es transparente sobre la lámina. */
+.card-top{mix-blend-mode:screen}
+@supports (mask-mode:luminance) {
+ .card-top{mix-blend-mode:normal}
+ .card-top .card-brand{filter:drop-shadow(0 1px 1px #31041891)}
+ .card-brand img{opacity:0}
+ .card-brand:after{content:"";position:absolute;inset:0;background:linear-gradient(158deg,#ffe5b3,#fff6e2 37%,#fff7d6 48%,#ffda94);mask:url(dulcicard.png) center center / contain no-repeat;mask-mode:luminance}
+}

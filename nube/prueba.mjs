@@ -35,6 +35,12 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  const jefe=usuario(),cajero=usuario(),cliente=usuario(),otro=usuario()
  for(const ruta of ['/carta','/carta/']){
   const contenido=await cliente(ruta)
+  const portada=contenido.split('<header>')[0].split('<body')[1]
+  assert.match(portada,/id="bienvenida"/)
+  assert.equal(portada.match(/<button/g)?.length,1)
+  assert.match(portada,/aria-label="Entrar a la carta"/)
+  assert.doesNotMatch(portada,/Toca |get started|perfil=|<nav/i)
+  assert.match(contenido,/src="\/assets\/movimiento\.js"/)
   assert(contenido.includes('href="/carta/carta.css"'))
   assert(contenido.includes('src="/carta/carta.js"'))
  }

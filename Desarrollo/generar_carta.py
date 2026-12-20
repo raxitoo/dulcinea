@@ -20,7 +20,14 @@ html=(src/'index.html').read_text(encoding='utf8')
 html=re.sub(r'<link rel="(manifest|apple-touch-icon)"[^>]*>','',html)
 html=html.replace('<link rel="stylesheet" href="carta.css">','<style>'+style+'</style>').replace('/assets/logo.png',embed('/assets/logo.png')).replace('<script src="carta.js"></script>','<script>'+script+'</script>')
 html=html.replace('<link rel="stylesheet" href="/assets/cristal.css">','<style>'+(base/'app/assets/cristal.css').read_text(encoding='utf8')+'</style>').replace('<script src="/assets/dulce.js"></script>','<script>'+(base/'app/assets/dulce.js').read_text(encoding='utf8')+'</script>')
-for n in ['dulciclientes.png','perfil.png']:
+def recurso(n):
+    return (base/'app/assets'/n).read_text(encoding='utf8')
+fuentes={k:embed('/assets/'+k+'.png') for k in ('monograma','logo')}
+animacion=recurso('movimiento.js').replace("'assets/'+name+'.png'",'('+json.dumps(fuentes)+')[name]').replace("location.protocol==='file:'||!portada?file:'/'+file","file")
+html=html.replace('<link rel="stylesheet" href="/assets/intro.css">','<style>'+recurso('intro.css')+'</style>')
+html=html.replace('<script src="/assets/ondas.js" data-portada></script>','<script data-portada>'+recurso('ondas.js')+'</script>')
+html=html.replace('<script defer src="/assets/movimiento.js"></script>','<script>'+animacion+'</script>')
+for n in ['dulciclientes.png','perfil.png','Dulcinea.png']:
     html=html.replace('/assets/'+n,embed('/assets/'+n))
 for t in ['"stock":','"cost":','"ref":','@prueba.invalid','@equipo.example.org','inicio.json','Accesos-personal']:
     assert t not in html,t

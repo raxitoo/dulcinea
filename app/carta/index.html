@@ -8,8 +8,16 @@
  <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="192.png">
  <link rel="stylesheet" href="carta.css">
  <link rel="stylesheet" href="/assets/cristal.css">
+ <link rel="stylesheet" href="/assets/intro.css">
+ <script src="/assets/ondas.js" data-portada></script>
+ <script defer src="/assets/movimiento.js"></script>
 </head>
-<body class="client5">
+<body class="client5 portada porton">
+<div id="bienvenida" class="escena">
+ <div class="agua" aria-hidden="true"></div>
+ <button type="button" class="dn" aria-label="Entrar a la carta"><img src="/assets/Dulcinea.png" alt=""></button>
+ <i class="luzDN" aria-hidden="true"></i><i class="luzDN otra" aria-hidden="true"></i>
+</div>
 <header><div class="cap"><button data-a="about" aria-label="Dulcinea · Información"><img alt="Dulciclientes" class="brand" src="/assets/dulciclientes.png"></button><div class="tools"><button class="round cat" data-a="about" aria-label="Mi perfil"><img alt="" src="/assets/perfil.png"></button><button class="round" data-a="search" aria-label="Buscar en la carta"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button><button class="round" data-a="cart" aria-label="Mi pedido"><svg viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7ZM8 8V6a4 4 0 0 1 8 0v2"/></svg><i id="count" hidden></i></button></div></div></header>
 <main>
  <div id="connection" role="status">Cargando la carta…</div>

@@ -70,6 +70,8 @@ function productIcon(name) {
   if(file&&/^foto\/\d+\/[0-9a-f]{64}$/.test(file))return '<img class="drink" alt="" src="/'+file+'">';
   if(caja.demo&&file&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(file))return '<img class="drink" alt="" src="'+file+'">';
   if(file&&/^\d+\.(jpg|png)$/.test(file))return '<img class="drink" alt="" src="assets/'+file+'">';
+  const cat=data.products.find(p=>p.name===name)?.category;
+  if(cat&&Dulce.cats.includes(cat))return Dulce.tile(Dulce.ico[Dulce.cats.indexOf(cat)]);
   if(/fresa|mora|fruta/i.test(name))return titleIcon('berry');
   if(/galleta|cookie|alfajor/i.test(name))return titleIcon('cookie','gold');
   if(/torta|cheese|brownie|pastel/i.test(name))return titleIcon('cake',/brownie/i.test(name)?'peach':'gold');
@@ -274,6 +276,11 @@ function distribution(m){
 function plastic(total,period,interactive=true) {
   const label={month:'Ventas del mes',week:'Ventas de la semana',day:'Ventas del día'}[period];
   return `<div class="plastic">
+    <div aria-hidden="true" class="metal">
+     <svg class="hilos" preserveAspectRatio="none" viewBox="0 0 640 400">
+      ${Array.from({length:36},(_,i)=>`<path d="M ${54+i*3} 425 C ${380+i} ${398-i*3} ${110+i*5} ${56+i*6} 710 ${18+i*4}"/>`).join('')}
+     </svg><div class="reflejo"></div>
+    </div>
     <button class="cover" data-act="focusCard" aria-label="Enfocar DULCICARD" aria-haspopup="dialog"></button>
     <div class="card-top"><div class="card-brand"><img src="assets/dulcicard.png" alt="DULCICARD"></div><span class="chip">${chip()}${icon('wave',25)}</span></div>
     <div class="card-bottom"><div><div class="card-label">${label}${tool('mask',view.visible?'eye':'hide',view.visible?'Ocultar total de la tarjeta':'Ver total de la tarjeta','','mask')}</div>
@@ -547,7 +554,7 @@ function draw(animate=false) {
   chartState=null;watch.disconnect();
   const content=view.page==='fieles'?fielesPage():view.page==='pedidos'?ordersPage():view.page==='gastos'?expensesPage():view.page==='informes'?reports():view.page==='resumen'?summary():view.page==='card'?cardPage():view.page==='caja'?staff():listings();
   const prior=$('nav [aria-current]')?.offsetLeft;
-  app.innerHTML=nav()+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${operationsBar()}${content}
+  app.innerHTML=nav()+(data.admin?`<button class="calendarOrb" type="button" data-act="date" aria-label="Calendario de ventas" title="Calendario de ventas" aria-haspopup="dialog">${icon('calendar',24)}</button>`:'')+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${operationsBar()}${content}
    <footer>${caja.demo?'Demostración con datos ficticios · Solo en esta pestaña':''}<span>© 2026 · Desarrollado por dulcinea.dnd · COP</span></footer></main>`;
   app.setAttribute('aria-busy','false');
   glassNav(prior);
@@ -632,7 +639,7 @@ function saleDialog(){
   const items=data.products.filter(p=>p.price&&(p.free||p.stock>0));
   if(!items.length)return dialog('Nueva venta',empty(data.admin?'Primero añade un producto con existencias.':'Pide a administración que cargue productos con existencias.',data.admin?action('product','Agregar producto','plus','primary'):''));
   const bowls=items.filter(p=>p.category==='Peceras').sort((a,b)=>a.price-b.price);
-  const quick=bowls.length?'<div class="bowlPick"><small>Peceras</small><div>'+bowls.map(p=>`<button type="button" data-act="bowl" data-id="${p.id}"><span>${esc(p.name.replace(/^Pecera /,'').split(' · ')[0])}</span><b>${money(p.price)}</b></button>`).join('')+'</div></div>':'';
+  const quick=bowls.length?'<div class="bowlPick"><small>Peceras</small><div>'+bowls.map(p=>`<button type="button" data-act="bowl" data-id="${p.id}"><span>${esc(p.name.split(' · ')[0])}</span><b>${money(p.price)}</b></button>`).join('')+'</div></div>':'';
   dialog('Nueva venta',form('sale' ,nonce()+(data.admin?dateField():hidden('day',data.today))+quick+`<label>Producto<span class="select"><select name="id" required>${items.map(p=>`<option value="${p.id}">${esc(p.name)} · ${money(p.price)}</option>`).join('')}</select></span></label>
    <div id="saleExtras" hidden></div><input type="hidden" name="extras" value="[]"><div class="section-top"><label for="qty">Unidades</label><div class="stepper">${tool('subtract','minus','Quitar una unidad')}<input type="number" name="qty" id="qty" value="1" min="1" inputmode="numeric" required>${tool('add','plus','Añadir una unidad')}</div></div>
    <label>Medio de pago<select name="payment">${['Efectivo','Tarjeta','Nequi','Llave Bre-B','PayPal','Fiado'].map(t=>'<option>'+t+'</option>').join('')}</select></label>
@@ -856,7 +863,7 @@ document.addEventListener('click',async e=>{
     case 'orderAction':orderAction(id,el.dataset.status);break;
     case 'retry': await load(null,'resumen','init');break;
     case 'cancel': modal.close();break;
-    case 'date': dialog('Consultar fecha',form('date',dateField()+action('today','Ir a hoy','calendar','text-link'),'Aplicar'));break;
+    case 'date': openDate5();break;
     case 'today': modal.close();await load(null,view.page);break;
     case 'inventory':await go('inventario');break;
     case 'team':if(caja.demo)dialog('Personal','<p>Prueba el perfil de ventas y fiados sin crear una cuenta. La administración de claves está disponible en el servidor.</p>'+action('role','Ver como personal','user','primary'));else team();break;
@@ -980,7 +987,9 @@ document.addEventListener('pointermove',e=>{
    if(!item)return;
    const r=item.getBoundingClientRect(),x=Math.min(1,Math.max(-1,(e.clientX-r.left)/r.width*2-1)),y=Math.min(1,Math.max(-1,(e.clientY-r.top)/r.height*2-1));
    item.style.transform='perspective(850px) rotateY('+x*6+'deg) rotateX('+(-y*6)+'deg)';
-   item.onpointerleave=()=>item.style.transform='';
+   const reflejo=item.querySelector('.reflejo');
+   if(reflejo)reflejo.style.transform='translate3d('+x*28+'%,'+y*14+'%,0) rotate('+(x*6)+'deg)';
+   item.onpointerleave=()=>{item.style.transform='';if(reflejo)reflejo.style.transform=''};
  });
 },{passive:true});
 function stop(e){
@@ -1007,7 +1016,72 @@ Dulce.init(()=>({role:data.admin?'admin':'personal',d:data,query:question=>caja.
  if(a==='informes'||a==='gastos'){view.period=id||'month';view.rank=({top:'top',bajo:'low',quietos:'quiet'})[rank]||'top'}
  if(['informes','cartera','inventario','pedidos','gastos'].includes(a))go(a)
 });
-function openDate5(){const b=$('[data-act="date"]');if(b)b.click();else go('resumen').then(()=>$('[data-act="date"]')?.click())}
+// La consulta del calendario conserva el día de trabajo hasta que se abre el detalle.
+function openDate5(){
+ if(!data?.admin)return;
+ const inicio=data.firstDay, hoy=data.today;
+ let fecha=data.day>hoy?hoy:data.day,lectura=0,cache=data;
+ const nombres=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+ const rango=(n,fin)=>Array.from({length:fin-n+1},(_,i)=>i+n);
+ const yyyy=f=>+f.slice(0,4), mm=f=>+f.slice(5,7);
+ const pad=n=>String(n).padStart(2,'0');
+ dialog('Calendario de ventas','<section class="agenda"></section>');
+ const raiz=$('.agenda',modal);
+ const resumen=()=>{
+   const t=cache.totals.find(v=>v.day===fecha)||{entries:0,units:0,amount:0};
+   const gastos=cache.expenses.filter(v=>v.day===fecha).reduce((a,g)=>a+g.amount,0);
+   const detalle=$('.diaDetalle',raiz);
+   detalle.innerHTML=`<div><span>${week[D.parse(fecha).getUTCDay()]} · ${dateText(fecha)}</span><strong>${money(t.amount)}</strong></div>
+     <div><b>${num(t.entries)} ${t.entries===1?'venta':'ventas'} · ${num(t.units)} uds.</b><span>Gastos ${money(gastos)}</span></div>`;
+   const abrir=$('[data-act="lookup"]',raiz);
+   abrir.dataset.date=fecha;
+   abrir.textContent='Ver ventas del '+short(fecha);
+   for(const d of raiz.querySelectorAll('[data-dia]'))d.setAttribute('aria-pressed',String(d.dataset.dia===fecha));
+ };
+ async function mes(f){
+  fecha=f;
+  const {start,end}=D.bounds(f,'month'), turno=++lectura;
+  const minMes=yyyy(f)===yyyy(inicio)?mm(inicio):1;
+  const maxMes=yyyy(f)===yyyy(hoy)?mm(hoy):12;
+  const opcion=(n,label,valor)=>`<option value="${n}" ${n===valor?'selected':''}>${label}</option>`;
+  raiz.innerHTML=`<div class="mesElegir">
+    <select aria-label="Mes" id="mesDN">${rango(minMes,maxMes).map(n=>opcion(n,nombres[n-1],mm(f))).join('')}</select>
+    <select aria-label="Año" id="anioDN">${rango(yyyy(inicio),yyyy(hoy)).map(n=>opcion(n,n,yyyy(f))).join('')}</select>
+    <button type="button" class="subtle" data-hoy>Hoy</button></div>
+    <div class="diasWrap" role="status">Consultando ventas…</div>`;
+  const panel=$('.diasWrap',raiz);
+  try{
+   const d=cache.day.slice(0,7)===f.slice(0,7)?cache:await caja.read(f);
+   if(turno!==lectura||!raiz.isConnected||!modal.open)return;
+   cache=d;
+   const registros=new Map(d.totals.map(r=>[r.day,r.amount]));
+   const dias=D.days(start,end),pico=Math.max(1,...dias.map(v=>registros.get(v)||0));
+   panel.innerHTML=`<div class="mesCuadricula">${['L','M','X','J','V','S','D'].map(n=>'<small>'+n+'</small>').join('')}
+     ${'<i></i>'.repeat((D.parse(start).getUTCDay()+6)%7)}
+     ${dias.map(dia=>{
+       const imposible=dia<inicio||dia>hoy,importe=registros.get(dia)||0;
+       return `<button type="button" aria-label="${dateText(dia)}${imposible?'':' · '+money(importe)}" data-dia="${dia}" ${imposible?'disabled':''} ${dia===hoy?'aria-current="date"':''}>${+dia.slice(8)}${importe?'<i style="width:'+Math.round(15+50*importe/pico)+'%"></i>':''}</button>`;
+     }).join('')}</div>
+    <div class="diaDetalle" aria-live="polite"></div><button type="button" data-act="lookup" class="primary"></button>`;
+   resumen();
+  }catch(err){
+   if(turno===lectura)panel.innerHTML='<p class="warning">No se pudo cargar el mes. Revisa la conexión.</p><button type="button" data-reintentar class="subtle">Reintentar</button>';
+  }
+ }
+ raiz.addEventListener('change',()=>{
+  const f=$('#anioDN',raiz).value+'-'+pad($('#mesDN',raiz).value)+'-01';
+  mes(f<inicio?inicio:f>hoy?hoy:f);
+ });
+ raiz.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');
+  if(!b||b.disabled)return;
+  if(b.hasAttribute('data-reintentar'))return mes(fecha);
+  if(b.hasAttribute('data-hoy'))return mes(hoy);
+  if(b.dataset.dia){fecha=b.dataset.dia;resumen()}
+ });
+ mes(fecha);
+}
+
 if(window.ondasDulcinea?.mostrar)motion.intro();
 fromUrl('init');
 })();
