@@ -16,6 +16,7 @@ const categorias=['Cervezas','Licores','Granizados','Peceras','Bebidas','Adicion
 const gastos=['Personal','Arriendo','Servicios','Insumos','Transporte','Otros']
 const cambio='Otra persona modificó el registro. Actualiza la pantalla.'
 async function guardarProducto(q,p){
+ if(['Granizados','Peceras'].includes(p.category))p={...p,free:'1',stock:'0',pack:'1'}
  const valores=[texto(p.name),numero(p.price),numero(p.cost),numero(p.ref,0,1),numero(p.pack,1),numero(p.free,0,1),p.free==='1'?0:numero(p.stock),p.category]
  exigir(categorias.includes(p.category))
  let id

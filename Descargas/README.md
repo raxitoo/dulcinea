@@ -12,6 +12,6 @@ En GitHub, abre el archivo y elige **Download raw file**. Comprueba su huella en
 Lee las [instrucciones para Windows, Android y Apple](../INSTALACION.md) y la [guía del servidor y de activación](../AMPLIFY.md).
 
 - [Equipo](https://dulcinea.amplify.app/) · El sombrero de capitán abre Adminea y el garfio abre Dulcipersonal.
-- [Dulciclientes](https://dulciclientes.aglowwalnut32.chatgpt.site/) · Comparte este acceso con los clientes.
+- [Dulciclientes](https://dulciclientes.amplify.app/) · Comparte este acceso con los clientes.
 
 El archivo ZIP entregado aparte también incluye macOS y paquetes para Debian o Ubuntu.

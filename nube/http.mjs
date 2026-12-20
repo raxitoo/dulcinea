@@ -47,10 +47,10 @@ async function servir(req,tx){
   const q=sql(db)
   await q('SET LOCAL search_path = pg_catalog, dulcinea')
   const ahora=hora(),today=ahora.slice(0,10),clock=ahora.slice(11,16)
-  if(path==='inventario-inicial'&&!post)return new Response('Dulcinea · Recepción de inventario · Clave pública\n'+await recepcion(q),{headers:{'Content-Type':'text/plain; charset=utf-8'}})
+  if(path==='inventario-inicial'&&!post)return new Response('Dulcinea · Inventario · '+await recepcion(q),{headers:{'Content-Type':'text/plain; charset=utf-8'}})
   if(path==='salud'){
    await q('SELECT id FROM tienda WHERE id=1')
-   return json({ok:true,version:7})
+   return json({ok:true,version:8})
   }
   if(!post&&path==='activar')return login(true,'',await estadoAlta(q))
   if(post&&path==='confirmar'){

@@ -374,8 +374,8 @@ function filteredList(){
   if(tab==='ventas')return salesList(list)+more;
   if(tab==='inventario')return `<div class="line inventory-line headings"><span>Producto</span><span>Precio unitario</span><span>Uds. por caja</span><span>Existencias</span><span></span></div>`+list.map(p=>`
     <button class="line inventory-line" data-act="editProduct" data-id="${p.id}">
-     <span class="product-name">${productIcon(p.name)}<span>${esc(p.name)}</span></span>
-     <b>${p.price?money(p.price):'Sin precio'}</b><span>${num(p.pack)}</span><span class="${!p.stock?'out':p.stock<p.pack?'low':''}">${p.free?'Pedido':p.stock?num(p.stock)+' uds.':'Agotado'}</span><span class="more">${icon('edit',17)}</span>
+     <span class="product-name">${productIcon(p.name)}<span>${esc(p.name)}${p.ref?'<small class="costoNota">Costo de referencia</small>':!p.cost&&!p.free?'<small class="costoNota">Costo pendiente</small>':''}</span></span>
+     <b>${p.price?money(p.price):'Sin precio'}</b><span>${p.free?'—':num(p.pack)}</span><span class="${p.free?'ilimitado':!p.stock?'out':p.stock<p.pack?'low':''}">${p.free?'Siempre disponible':p.stock?num(p.stock)+' uds.':'Agotado'}</span><span class="more">${icon('edit',17)}</span>
     </button>`).join('')+more;
   return `<div class="line debt-line headings"><span>Nombre</span><span>Fecha</span><span>Deuda inicial</span><span>Abonado</span><span>Saldo</span><span></span></div>`+list.map(d=>`
    <button class="line debt-line" data-act="account" data-id="${d.id}">
@@ -506,7 +506,7 @@ function qrEditor(k){
 }
 function shopDialog(){
  const state=data.shop;
- const address=caja.demo?'':location.hostname==='dulcinea.amplify.app'?'https://dulciclientes.aglowwalnut32.chatgpt.site/':location.origin+'/carta/';
+ const address=caja.demo?'':location.hostname==='dulcinea.amplify.app'?'https://dulciclientes.amplify.app/':location.origin+'/carta/';
  dialog('Dulciclientes',form('shopSettings',
  (caja.demo?'<p class="muted">En la demo puedes simular estas opciones. Para recibir pedidos abre la carta del servidor.</p>':`<a href="${esc(address)}" target="_blank" rel="noopener" class="text-link">Abrir la carta</a><label>Enlace para clientes<input readonly value="${esc(address)}"></label>`)+
  `<label>WhatsApp para reservas VIP<input type="tel" name="vip" value="${esc(state.vip||'')}" maxlength="30" autocomplete="off" placeholder="Celular de la empresa"></label>
@@ -664,7 +664,7 @@ function updateSale(){
   const qty=Number(f.elements.qty.value);
   $('[data-act="add"]',f).disabled=qty>=max;
   $('[data-act="subtract"]',f).disabled=qty<=1;
-  $('.sale-total',f).innerHTML=`<span class="muted">${productIcon(p.name)} ${p.free?'Bajo pedido':num(p.stock)+' disponibles'}</span><div class="section-top"><span>Total</span><strong>${money(Math.max(0,qty)*unit)}</strong></div>`;
+  $('.sale-total',f).innerHTML=`<span class="muted">${productIcon(p.name)} ${p.free?'Siempre disponible':num(p.stock)+' disponibles'}</span><div class="section-top"><span>Total</span><strong>${money(Math.max(0,qty)*unit)}</strong></div>`;
 }
 function photoEditor(p){
  const has=!!p?.photo;
@@ -705,9 +705,22 @@ function productDialog(p){
     numberField('Costo unitario en COP · 0 si falta','cost',p?.cost||0,0)+
     `<label>Origen del costo<select name="ref"><option value="0">Factura o pendiente</option><option value="1" ${p?.ref?'selected':''}>Referencia web · verificar</option></select></label>
     <label>Sección en la carta<select name="category">${['Oculto','Cervezas','Licores','Granizados','Peceras','Bebidas','Adicionales'].map(x=>`<option ${p?.category===x?'selected':''}>${x}</option>`).join('')}</select></label>
-    <label>Control de inventario<select name="free"><option value="0">Por unidades</option><option value="1" ${p?.free?'selected':''}>Bajo pedido · sin existencias</option></select></label>`+
+    <label>Control de inventario<select name="free"><option value="0">Por unidades</option><option value="1" ${p?.free?'selected':''}>Siempre disponible</option></select></label>`+
     numberField('Existencias totales (unidades)','stock',p?.stock??0,0)+numberField('Unidades por caja o paquete','pack',p?.pack??1)+
-    '<span class="muted">Para un adicional bajo pedido, termina el nombre en « · Pecera» o « · Granizado» según corresponda. Incluye las unidades sueltas. Dos cajas de 12 y 4 sueltas suman 28 unidades.</span>',p?'Guardar cambios':'Crear producto'));
+    '<span class="muted">Para un adicional, termina el nombre en « · Pecera» o « · Granizado» según corresponda.</span>',p?'Guardar cambios':'Crear producto'));
+  const f=$('form',modal), {category,free,pack,stock}=f.elements;
+  const ajustar=()=>{
+    const fijo=['Granizados','Peceras'].includes(category.value);
+    if(fijo)free.value='1';
+    free.closest('label').hidden=fijo;
+    for(const campo of [stock,pack]){
+      campo.closest('label').hidden=free.value==='1';
+      campo.required=free.value==='0';
+    }
+    $('#always',f).hidden=!fijo;
+  };
+  free.closest('label').insertAdjacentHTML('afterend','<span id="always" class="ilimitado">Siempre disponible</span>');
+  category.addEventListener('change',ajustar);free.addEventListener('change',ajustar);ajustar();
 }
 function correction(s){
   if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+pageButton('pedidos','Ver pedidos','bag'));

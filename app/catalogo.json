@@ -1,6 +1,6 @@
 [
   {
-    "name": "Mítica",
+    "name": "Cerveza Mítica Original",
     "stock": 0,
     "price": 5000,
     "cost": 0,
@@ -11,7 +11,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Águila",
+    "name": "Cerveza Águila",
     "stock": 0,
     "price": 5000,
     "cost": 0,
@@ -22,7 +22,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Red verde",
+    "name": "Cerveza Red Verde",
     "stock": 0,
     "price": 6000,
     "cost": 0,
@@ -33,7 +33,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Club Colombia",
+    "name": "Cerveza Club Colombia",
     "stock": 0,
     "price": 7000,
     "cost": 0,
@@ -44,7 +44,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Corona",
+    "name": "Cerveza Corona",
     "stock": 0,
     "price": 7000,
     "cost": 0,
@@ -55,7 +55,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Coronita",
+    "name": "Cerveza Coronita",
     "stock": 0,
     "price": 5000,
     "cost": 0,
@@ -66,7 +66,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Heineken",
+    "name": "Cerveza Heineken",
     "stock": 0,
     "price": 7000,
     "cost": 0,
@@ -77,9 +77,9 @@
     "category": "Cervezas"
   },
   {
-    "name": "Budweiser",
+    "name": "Cerveza Budweiser",
     "stock": 0,
-    "price": 5000,
+    "price": 6000,
     "cost": 0,
     "pack": 1,
     "photo": "",
@@ -88,7 +88,7 @@
     "category": "Cervezas"
   },
   {
-    "name": "Media de Putumayo",
+    "name": "Aguardiente Putumayo · Media",
     "stock": 0,
     "price": 45000,
     "cost": 0,
@@ -99,7 +99,7 @@
     "category": "Licores"
   },
   {
-    "name": "Botella de Putumayo",
+    "name": "Aguardiente Putumayo · Botella",
     "stock": 0,
     "price": 75000,
     "cost": 0,
@@ -110,7 +110,7 @@
     "category": "Licores"
   },
   {
-    "name": "Botella de Smirnoff",
+    "name": "Smirnoff de Tamarindo · Botella",
     "stock": 0,
     "price": 75000,
     "cost": 0,
@@ -121,7 +121,7 @@
     "category": "Licores"
   },
   {
-    "name": "Media de Olmeca",
+    "name": "Tequila Olmeca · Media",
     "stock": 0,
     "price": 70000,
     "cost": 0,
@@ -132,7 +132,7 @@
     "category": "Licores"
   },
   {
-    "name": "Botella de Olmeca",
+    "name": "Tequila Olmeca · Botella",
     "stock": 0,
     "price": 110000,
     "cost": 0,
@@ -143,7 +143,7 @@
     "category": "Licores"
   },
   {
-    "name": "Media de Amarillo",
+    "name": "Aguardiente Amarillo · Media",
     "stock": 0,
     "price": 45000,
     "cost": 0,
@@ -154,7 +154,7 @@
     "category": "Licores"
   },
   {
-    "name": "Botella de Amarillo",
+    "name": "Aguardiente Amarillo · Botella",
     "stock": 0,
     "price": 75000,
     "cost": 0,
@@ -165,7 +165,7 @@
     "category": "Licores"
   },
   {
-    "name": "Media de Antioqueño",
+    "name": "Aguardiente Antioqueño · Media",
     "stock": 0,
     "price": 45000,
     "cost": 0,
@@ -176,7 +176,7 @@
     "category": "Licores"
   },
   {
-    "name": "Botella de Antioqueño",
+    "name": "Aguardiente Antioqueño · Botella",
     "stock": 0,
     "price": 75000,
     "cost": 0,
@@ -193,7 +193,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Bombombum · 10 oz",
+    "name": "Granizado Bombombum · 10 oz",
     "price": 13000,
     "category": "Granizados"
   },
@@ -204,7 +204,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Bombombum · 16 oz",
+    "name": "Granizado Bombombum · 16 oz",
     "price": 16000,
     "category": "Granizados"
   },
@@ -215,7 +215,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Piña colada · 10 oz",
+    "name": "Granizado Piña colada · 10 oz",
     "price": 13000,
     "category": "Granizados"
   },
@@ -226,7 +226,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Piña colada · 16 oz",
+    "name": "Granizado Piña colada · 16 oz",
     "price": 16000,
     "category": "Granizados"
   },
@@ -237,7 +237,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Mora azul y arándanos · 10 oz",
+    "name": "Granizado Mora azul y arándanos · 10 oz",
     "price": 13000,
     "category": "Granizados"
   },
@@ -248,7 +248,7 @@
     "ref": 0,
     "free": 1,
     "photo": "",
-    "name": "Mora azul y arándanos · 16 oz",
+    "name": "Granizado Mora azul y arándanos · 16 oz",
     "price": 16000,
     "category": "Granizados"
   },
@@ -297,7 +297,7 @@
     "category": "Bebidas"
   },
   {
-    "name": "Gatorade",
+    "name": "Gatorade S",
     "stock": 0,
     "price": 4000,
     "cost": 0,
@@ -394,5 +394,49 @@
     "name": "Shot de trago · Pecera",
     "price": 5000,
     "category": "Adicionales"
+  },
+  {
+    "name": "Cerveza Mítica Ligera",
+    "stock": 0,
+    "price": 5000,
+    "cost": 0,
+    "pack": 1,
+    "photo": "",
+    "ref": 0,
+    "free": 0,
+    "category": "Cervezas"
+  },
+  {
+    "name": "Cerveza Red Rosada",
+    "stock": 0,
+    "price": 6000,
+    "cost": 0,
+    "pack": 1,
+    "photo": "",
+    "ref": 0,
+    "free": 0,
+    "category": "Cervezas"
+  },
+  {
+    "name": "Whisky Buchanan’s · Botella",
+    "stock": 0,
+    "price": 0,
+    "cost": 0,
+    "pack": 1,
+    "photo": "",
+    "ref": 0,
+    "free": 0,
+    "category": "Licores"
+  },
+  {
+    "name": "Tequila 3 Caballos · Botella",
+    "stock": 0,
+    "price": 140000,
+    "cost": 0,
+    "pack": 1,
+    "photo": "",
+    "ref": 0,
+    "free": 0,
+    "category": "Licores"
   }
 ]

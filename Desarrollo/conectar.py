@@ -3,7 +3,7 @@ from pathlib import Path
 import base64
 raiz=Path(__file__).resolve().parents[1]
 for carpeta,nombre,ruta in [('Clientes','Dulcinea','/'),('Dulciclientes','Dulciclientes','/carta/')]:
-    url='https://dulcinea.amplify.app/' if carpeta=='Clientes' else 'https://dulciclientes.aglowwalnut32.chatgpt.site/'
+    url='https://dulcinea.amplify.app/' if carpeta=='Clientes' else 'https://dulciclientes.amplify.app/'
     logo=base64.b64encode((raiz/carpeta/'Iconos'/'192.png').read_bytes()).decode()
     html=f'''<!doctype html><html lang="es-CO"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{nombre}</title>

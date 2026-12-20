@@ -5,7 +5,7 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 | Enlace | Uso |
 | --- | --- |
 | [Caja](https://dulcinea.amplify.app/) | Selecciona tu perfil. La sesión autorizada abre Adminea o Dulcipersonal. |
-| [Carta](https://dulciclientes.aglowwalnut32.chatgpt.site/) | Enlace que puedes compartir con tus clientes. |
+| [Carta](https://dulciclientes.amplify.app/) | Enlace que puedes compartir con tus clientes. |
 | [Estado](https://dulcinea.amplify.app/salud) | Comprueba que el servidor pueda leer la tabla de configuración. |
 | [Activación inicial](https://dulcinea.amplify.app/activar) | Vincula el teléfono de administración una sola vez. |
 

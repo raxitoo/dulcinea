@@ -1,6 +1,6 @@
 # Dulcinea
 
-**[Descargar APK, IPA y Windows](Descargas/README.md)** · **[Instalación y firma desde Windows](INSTALACION.md)** · **[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulciclientes.aglowwalnut32.chatgpt.site/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
+**[Descargar APK, IPA y Windows](Descargas/README.md)** · **[Instalación y firma desde Windows](INSTALACION.md)** · **[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulciclientes.amplify.app/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
 
 Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La versión web de producción usa Next.js y PostgreSQL administrado en Amplify Gen 3. El equipo y sus clientes usan la misma base en móvil y escritorio. La carpeta de Python ofrece una instalación local independiente con SQLite.
 

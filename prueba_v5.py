@@ -81,9 +81,9 @@ def comprobar():
                     with s.closing(s.db()) as c:assert c.execute("SELECT count(*) FROM cuota_ia").fetchone()[0]==8
                 print('OK · sesión por perfil, CSRF, respuestas fuera del rol, pregunta sensible, cuotas y Bedrock simulado.')
 
-                assert Counter(p['category'] for p in items)==dict(Cervezas=8,Licores=9,Granizados=6,Peceras=3,Bebidas=3,Adicionales=7)
-                assert {p['name']:p['price'] for p in items}=={p['name']:p['price'] for p in back()['products']}
-                assert not any('rosada' in p['name'].lower() for p in items)
+                assert Counter(p['category'] for p in items)==dict(Cervezas=10,Licores=10,Granizados=6,Peceras=3,Bebidas=3,Adicionales=7)
+                assert {p['name']:p['price'] for p in items}=={p['name']:p['price'] for p in back()['products'] if p['price']}
+                assert any('rosada' in p['name'].lower() for p in items)
                 for name in ['cervezas','licores','peceras','granizados','bebidas']:
                     assert call(g,'carta/'+name+'.jpg')==(s.BASE/'carta'/(name+'.jpg')).read_bytes()
                 def item(name):return next(x for x in items if x['name']==name)
@@ -112,7 +112,7 @@ def comprobar():
                 for n,p in zip(bowls,[25000,45000,60000]):
                     assert item(n)['price']==p
                     send([(n,[],1)],p)
-                b=bowls[1];taj='Tajín · Pecera';ch='Chamoy · Granizado';sl='Piña colada · 16 oz'
+                b=bowls[1];taj='Tajín · Pecera';ch='Chamoy · Granizado';sl='Granizado Piña colada · 16 oz'
                 send([(b,[ch],1)],47000,True)
                 send([(b,[taj],1)],46000,True)
                 assert send([(b,[taj],1)],50000)['preparations'][0]['extras']==['Tajín']
@@ -128,7 +128,7 @@ def comprobar():
                 assert next(p['price'] for p in client()['products'] if p['name']==b)==47000
                 s.init()
                 assert next(p['price'] for p in client()['products'] if p['name']==b)==47000
-                print('OK · 36 referencias, cinco fotos, peceras, mesa y caja, adicionales, giro, reenvíos, fiado y precio compartido.')
+                print('OK · 39 referencias con precio, cinco fotos, peceras, mesa y caja, adicionales, giro, reenvíos, fiado y precio compartido.')
             finally:
                 http.shutdown();t.join()
 if __name__=='__main__':comprobar()

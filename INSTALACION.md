@@ -7,7 +7,7 @@ La aplicación siempre consulta el servidor de AWS. Necesitas internet. El equip
 | Para quién | Carpeta de V7.zip | Enlace directo |
 | --- | --- | --- |
 | Dueño y personal | `Administracion-y-Personal` | [Caja de Dulcinea](https://dulcinea.amplify.app/) |
-| Clientes | `Clientes` | [Dulciclientes](https://dulciclientes.aglowwalnut32.chatgpt.site/) |
+| Clientes | `Clientes` | [Dulciclientes](https://dulciclientes.amplify.app/) |
 
 Primero comprueba el [estado del servidor](https://dulcinea.amplify.app/salud). Debe aparecer `{"ok":true,"version":7}`. Si acabas de abrir el negocio, sigue la [guía de primera activación](AMPLIFY.md#2-vincular-el-teléfono-de-administración). En la portada, el sombrero de capitán abre Adminea y el garfio abre Dulcipersonal. En comercios con un terminal compartido, cierra sesión al terminar el turno.
 
@@ -61,7 +61,7 @@ Si ves una advertencia de seguridad, usa el enlace web mientras verificas el ori
 
 ## Antes del primer turno
 
-Abre [la caja](https://dulcinea.amplify.app/) en un equipo y [la carta](https://dulciclientes.aglowwalnut32.chatgpt.site/) en otro. Desde el perfil de la pantera revisa los accesos de personal y asigna a cada uno una clave temporal diferente. Verifica el conteo de productos y los costos. Carga los QR oficiales y confirma a quién pertenece cada uno. Activa pedidos y ruleta por separado únicamente cuando estés listo. La vista de cliente indica si los pedidos están en pausa.
+Abre [la caja](https://dulcinea.amplify.app/) en un equipo y [la carta](https://dulciclientes.amplify.app/) en otro. Desde el perfil de la pantera revisa los accesos de personal y asigna a cada uno una clave temporal diferente. Verifica el conteo de productos y los costos. Carga los QR oficiales y confirma a quién pertenece cada uno. Activa pedidos y ruleta por separado únicamente cuando estés listo. La vista de cliente indica si los pedidos están en pausa.
 
 ## Referencias
 

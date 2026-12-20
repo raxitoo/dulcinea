@@ -145,7 +145,7 @@ function respond(question,ctx,remote={}){
  if(!pub){
   if(k==='venta')return out('Abre Nueva venta, elige el producto, los adicionales y la cantidad. Verifica el pago y guarda una sola vez.','Nueva venta','sale');
   if(k==='fiar')return out('Si entregas un producto, en Nueva venta elige Fiado y escribe el nombre. La deuda se crea con la venta. Usa Agregar fiado solo para una deuda independiente.','Nueva venta','sale');
-  if(k==='stock'&&menu.length)return out(menu.map(p=>p.name+'  ·  '+(p.free?'Bajo pedido':p.stock+' uds.')).join('\n'),boss?'Abrir inventario':'Nueva venta',boss?'inventario':'sale');
+  if(k==='stock'&&menu.length)return out(menu.map(p=>p.name+'  ·  '+(p.free?'Siempre disponible':p.stock+' uds.')).join('\n'),boss?'Abrir inventario':'Nueva venta',boss?'inventario':'sale');
   if(k==='stock'&&!boss)return out('Dime qué producto buscas. El personal consulta los productos disponibles de la caja.','Nueva venta','sale');
  }
  if(boss){

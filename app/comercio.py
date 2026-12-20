@@ -49,12 +49,26 @@ def setup(c):
         migrate_menu(c)
         c.execute("INSERT INTO config VALUES('carta_v4','1')")
 
+    if not c.execute("SELECT 1 FROM config WHERE k='carta_v8'").fetchone():
+        catalog=json.loads((HERE/'catalogo.json').read_text(encoding='utf8'))
+        cambios=json.loads((HERE/'cambios-v8.json').read_text(encoding='utf8'))
+        for origen,destino in cambios.items():
+            c.execute("UPDATE OR IGNORE products SET name=?,version=version+1 WHERE name=?",(destino,origen))
+        for item in catalog:
+            c.execute("INSERT OR IGNORE INTO products(name,price,stock,pack,cost,ref,free,photo,category) VALUES(:name,:price,0,1,0,0,:free,'',:category)",item)
+            c.execute("UPDATE products SET price=:price WHERE name=:name AND price IN (0,5000) AND name='Cerveza Budweiser'",item)
+        c.execute("UPDATE products SET free=1,stock=0,pack=1 WHERE category IN ('Granizados','Peceras')")
+        c.execute("INSERT INTO config VALUES('carta_v8','1')")
+
 def migrate_menu(c):
     """Una sola vez. Las ventas guardan su precio y los retiros mantienen sus claves."""
     catalog=json.loads((HERE/'catalogo.json').read_text(encoding='utf8'))
     changes=json.loads((HERE/'cambios-v4.json').read_text(encoding='utf8'))
     names={r[0] for r in c.execute("SELECT name FROM products")}
     if not names.intersection(set(changes['renombrar']) | {p['name'] for p in catalog}):return
+    if {p['name'] for p in catalog}.issubset(names):
+        for p in catalog:c.execute("UPDATE products SET category=:category WHERE name=:name",p)
+        return
     for name in changes['archivar']:
         c.execute("UPDATE products SET archived=1,category='Oculto',version=version+1 WHERE name=?",(name,))
     for before,after in changes['renombrar'].items():

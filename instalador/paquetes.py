@@ -95,7 +95,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  src=D/('Clientes' if admin else 'Dulciclientes')
  dst=out/('Administracion-y-Personal' if admin else 'Clientes')
  html=(src/'Dulcinea.html').read_bytes()
- assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/' if admin else 'https://dulciclientes.aglowwalnut32.chatgpt.site/','location.replace('])
+ assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/' if admin else 'https://dulciclientes.amplify.app/','location.replace('])
  assert not any(t.encode() in html for t in ['↗','→','@gmail.com','"stock": 200','"cost": 90000'])
  for ext,subdir,target,member in [('.ipa','iPhone-iPad/Requiere-firma','iPhone-iPad-Requiere-firma','Payload/Dulcinea.app/index.html'),('.apk','Android','Android','assets/index.html')]:
   path=src/('iOS' if ext=='.ipa' else '.')/(name+('-para-firmar' if ext=='.ipa' else '')+ext)

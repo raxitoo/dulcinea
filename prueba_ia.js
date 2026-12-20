@@ -22,7 +22,7 @@ const checks=[
  ['personal','¿Qué pedidos hay?',/Recibido/,'pedidos'],
  ['admin','Ventas de la semana',/38.000/,'informes'],
  ['admin','¿Cuánto vendimos este mes?',/42.000/,'informes'],
- ['admin','¿Qué se vende más este mes?',/Mítica · 4/,'informes'],
+ ['admin','¿Qué se vende más este mes?',/Mítica Original · 4/,'informes'],
  ['admin','¿Qué se vende menos hoy?',/Águila · 2/,'informes'],
  ['admin','Gastos de hoy',/98.100/,'gastos'],
  ['admin','¿Cuánto me deben?',/13.500/,'cartera'],

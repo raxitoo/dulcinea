@@ -14,7 +14,7 @@ const local=read('sessionStorage',key);
 let state,category='Peceras',bag=local?.day===day()?local.bag:{},req=local?.req||token();
 let busy=false,spinning=false,scene='',toast,network=true,pending=false,revision=0;
 const save=()=>put('sessionStorage',key,{day:day(),bag,req});
-const label=p=>p.name.replace('Aguardiente ','').replace('Gatorade S','Gatorade').replace('Smirnoff Tamarindo','Smirnoff de tamarindo');
+const label=p=>p.name;
 const button=(a,t,cl='btn',id='')=>`<button type="button" class="${cl}" data-a="${a}" data-id="${id}">${t}</button>`;
 function notify(t){const n=$('#notice');n.textContent=t;n.hidden=false;clearTimeout(toast);toast=setTimeout(()=>n.hidden=true,3000)}
 const live=()=>state.orders.find(o=>['Recibido','Preparando'].includes(o.status));
@@ -22,7 +22,7 @@ const pct=()=>state.shop.wheel&&!state.used?state.percent:0;
 const find=id=>state.products.find(p=>p.id===Number(id));
 const image=p=>/^\/carta\/foto\/\d+\/[a-f0-9]{64}$/.test(p.photo)?`<img alt="" src="${p.photo}">`:'';
 
-const piece=p=>p.name.split(' · ')[0].replace(/^Pecera /,'');
+const piece=p=>p.name.split(' · ')[0];
 const suffix=p=>p.name.split(' · ').slice(1).join(' · ');
 const parent=p=>({Granizado:'Granizados',Pecera:'Peceras'})[suffix(p)];
 const custom=p=>['Peceras','Granizados'].includes(p.category);
@@ -205,9 +205,9 @@ function roulette(){
 function reward(){return state.used?'<p>Ya usaste tu descuento de hoy. ¡Vuelve mañana!</p>':`<b>¡Ganaste un ${pct()} %!</b><p>Aplica al precio base de los granizados. Los adicionales se cobran completos.</p>${button('tab','Elegir granizados','btn','Granizados')}`}
 function about(){
  let saved='';
- try{saved=localStorage.getItem('dulCartaHost')||'https://dulcinea.amplify.app/carta/'}catch{}
+ try{saved=localStorage.getItem('dulCartaHost')||'https://dulciclientes.amplify.app/'}catch{}
  show('about','Dulciclientes',`<img class="bigCat" src="/assets/perfil.png" alt=""><p>${demo?'Estás en la demo. Los pedidos y los premios se simulan en este dispositivo. Para usar la carta real, pide el enlace del negocio.':'Elige tus productos y envía tu pedido a la barra. Abre Mis pedidos para seguir su estado.'}</p>
- ${demo?'<form id="connect"><label>Enlace HTTPS del negocio<input name="url" type="url" value="'+esc(saved)+'" placeholder="https://dulcinea.amplify.app/carta/" required></label><button class="btn" type="submit">Abrir carta conectada</button></form>':'<p>Para instalar la carta, usa la opción de añadir a la pantalla de inicio de tu navegador.</p>'}
+ ${demo?'<form id="connect"><label>Enlace HTTPS del negocio<input name="url" type="url" value="'+esc(saved)+'" placeholder="https://dulciclientes.amplify.app/" required></label><button class="btn" type="submit">Abrir carta conectada</button></form>':'<p>Para instalar la carta, usa la opción de añadir a la pantalla de inicio de tu navegador.</p>'}
  <p class="sub">La ruleta está sujeta a disponibilidad. El premio queda reservado al enviar el pedido y se libera si la barra cancela ese mismo día. El comercio valida el pago y la edad en la entrega.</p><p class="gold">@dulcinea.dnd</p>`);
 }
 function mock(op,fields){

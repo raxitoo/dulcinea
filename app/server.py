@@ -217,6 +217,7 @@ def mutate(c,path,p,email):
     elif path=='debt':
         c.execute("INSERT INTO debts(day,name,amount,actor,request) VALUES(?,?,?,?,?)",(stamp,name(p),num(p,'amount',1),email,nonce))
     elif path=='product':
+        if p.get('category') in ('Granizados','Peceras'):p=dict(p,free='1',stock='0',pack='1')
         free=int(p.get('free')=='1')
         if 'id' in p and c.execute('SELECT 1 FROM products p JOIN sales s ON p.id=s.product WHERE p.id=? AND p.free!=?',(num(p,'id'),free)).fetchone(): raise Invalid("Ese producto ya tiene ventas. Crea otro para cambiar el tipo de control.")
         vals=(name(p),num(p,'price'),0 if free else num(p,'stock'),num(p,'pack',1),num(p,'cost') if 'cost' in p else 0,int(p.get('ref')=='1'),free)
