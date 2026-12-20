@@ -8,9 +8,9 @@ if (reveal) reveal.addEventListener('click', () => {
   reveal.textContent = visible ? 'Ocultar' : 'Mostrar';
 });
 
-if(reveal && !document.querySelector('[role=alert]')){
-
-  document.querySelector('form').addEventListener('submit',()=>{
-    try{sessionStorage.setItem('entrada-caja','login')}catch{}
-  });
+// Solo el salto siguiente. Evita una segunda entrada al volver de los formularios.
+function irAlPanel(){
+  try{sessionStorage.setItem('entrada-caja',String(Date.now()))}catch{}
 }
+document.querySelector('form')?.addEventListener('submit',irAlPanel);
+document.querySelectorAll('a[href="/"]').forEach(link=>link.addEventListener('click',irAlPanel));

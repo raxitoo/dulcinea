@@ -1,0 +1,26 @@
+.agua{position:absolute;overflow:hidden}.agua svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 7px #fc0056aa) drop-shadow(-6px 3px 27px #ef1a70a1)}
+.agua g{transform-origin:50% 53%;animation:onda 7.2s ease-in-out infinite alternate}.agua #sur{animation-direction:alternate-reverse;animation-duration:8.7s}
+@keyframes onda{from{transform:rotate(-8deg) scale(1.03) translateX(-2%)}to{transform:rotate(9deg) scale(1.11) translateX(5%)}}
+
+.introducing{overflow:hidden}
+.intro{position:fixed;inset:0;z-index:2100;display:grid;place-items:center;overflow:hidden;isolation:isolate;background:radial-gradient(80% 54% at 3% -3%,#80003499,transparent),radial-gradient(72% 38% at 96% 103%,#9b0c5488,transparent),linear-gradient(120deg,#12030d,#030203 66%,#0e020d)}
+.intro .agua{inset:-9%;opacity:.88;mask-image:radial-gradient(ellipse,#000 51%,transparent 74%)}
+@media(min-width:790px) and (orientation:landscape){
+ .portada.introducing .escena .agua{mask-image:radial-gradient(ellipse,#000 49%,transparent 70%)}
+}
+.intro:before{content:'';position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse closest-side,#190410f5 0%,#15020ce8 40%,#0b010760 84%,transparent)}
+.intro:after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse closest-side,#ed005838,transparent 80%);animation:destelloDN 1.4s .23s ease-out both}
+.intro canvas{display:block;z-index:2;position:relative;max-width:100%;will-change:transform,opacity}
+.portada .intro{background:transparent}
+.preparando .portada .copy,.preparando .portada .dn,.portada.introducing:not(.aterrizando) .copy,.portada.introducing:not(.aterrizando) .dn{opacity:0}
+.portada.introducing .dn{animation-play-state:paused}
+.portada.introducing .escena .agua{will-change:transform,opacity}
+.portada.aterrizando .copy>*{animation:saludarDN .52s cubic-bezier(.17,.8,.28,1) both}
+.portada.aterrizando .copy h1{animation-delay:.045s}
+.portada.aterrizando .copy p{animation-delay:.10s}
+.portada.aterrizando .copy nav{animation-delay:.15s}
+.portada.aterrizando .escena .dn{animation:recibirDN .45s .16s cubic-bezier(.13,.85,.25,1) both}
+@keyframes recibirDN{from{opacity:0;transform:translateY(-4%) scale(.65) rotate(13deg)}to{opacity:1;transform:translateY(-4%) scale(1) rotate(-7deg)}}
+@keyframes saludarDN{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@keyframes destelloDN{0%,100%{opacity:0;transform:scale(.52)}40%{opacity:1;transform:scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.intro:after,.agua g,.portada.aterrizando .copy>*,.portada.aterrizando .escena .dn{animation:none}}

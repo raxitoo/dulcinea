@@ -153,7 +153,7 @@ def snapshot(c,user,selected):
     return result
 
 ASSETS={
-    'ondas.js':'text/javascript; charset=utf-8','entrada.css':'text/css; charset=utf-8','dulce.js':'text/javascript; charset=utf-8','cristal.css':'text/css; charset=utf-8',
+    'ondas.js':'text/javascript; charset=utf-8','entrada.css':'text/css; charset=utf-8','intro.css':'text/css; charset=utf-8','dulce.js':'text/javascript; charset=utf-8','cristal.css':'text/css; charset=utf-8',
     '11.png':'image/png','logo.png':'image/png','monograma.png':'image/png','carga.gif':'image/gif','app.css':'text/css; charset=utf-8',
     'movimiento.js':'text/javascript; charset=utf-8','acceso.js':'text/javascript; charset=utf-8','app.js':'text/javascript; charset=utf-8',
     'model.js':'text/javascript; charset=utf-8','conexion.js':'text/javascript; charset=utf-8',

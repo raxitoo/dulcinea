@@ -986,11 +986,6 @@ if(!caja.demo)setInterval(async()=>{
  try{const next=await caja.read(data.day===data.today?null:data.day);if(token===inFlight&&ready()&&JSON.stringify(next)!==JSON.stringify(data)){data=next;draw()}}catch{message('Sin conexión. Verifica los datos antes de vender.')}
 },8000);
 
-let first=true;
-try {
-  first=sessionStorage.getItem('entrada-caja')!=='login';
-  sessionStorage.removeItem('entrada-caja');
-} catch {}
 Dulce.init(()=>({role:data.admin?'admin':'personal',d:data,query:question=>caja.save('asistente',{question})}),(a,id,rank)=>{
  if(a==='sale')return saleDialog();
  if(!data.admin&&a!=='pedidos')return;
@@ -1000,7 +995,7 @@ Dulce.init(()=>({role:data.admin?'admin':'personal',d:data,query:question=>caja.
  if(['informes','cartera','inventario','pedidos','gastos'].includes(a))go(a)
 });
 function openDate5(){const b=$('[data-act="date"]');if(b)b.click();else go('resumen').then(()=>$('[data-act="date"]')?.click())}
-if(first&&caja.demo)motion.intro();
+if(window.ondasDulcinea?.mostrar)motion.intro();
 fromUrl('init');
 })();
 

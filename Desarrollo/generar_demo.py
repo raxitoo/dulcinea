@@ -25,6 +25,7 @@ h=re.sub('<link rel="(?:manifest|apple-touch-icon|preload|icon)".*?>','',h)
 css=re.sub(r'url\(([^)]+)\)',lambda m:'url('+uri(m[1])+')',(a/'app.css').read_text(encoding='utf-8'))
 h=h.replace('<link rel="stylesheet" href="assets/app.css">','<style>'+css+'</style>').replace('assets/carga.gif',uri('carga.gif'))
 h=h.replace('<link rel="stylesheet" href="assets/cristal.css">','<style>'+(a/'cristal.css').read_text(encoding='utf8')+'</style>')
+h=h.replace('<link rel="stylesheet" href="assets/intro.css">','<style>'+(a/'intro.css').read_text(encoding='utf8')+'</style>')
 js='const files='+json.dumps({f.name:uri(f.name) for f in sorted(a.iterdir()) if f.suffix in ('.jpg','.png')})+';\n'
 for n in re.findall('script defer src="assets/(.*?)"',h):
  t=(a/n).read_text(encoding='utf-8').replace("'assets/'+name+'.png'","files[name+'.png']").replace('assets/\'+file+\'',"'+files[file]+'")

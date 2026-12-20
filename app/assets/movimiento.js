@@ -1,6 +1,6 @@
 'use strict';
 // Una sola secuencia temporal para el teléfono, el escritorio y la pieza de presentación.
-function secuencia(c,mono,logo,W,H,t){
+function secuencia(c,mono,logo,W,H,t,cristal=false,aterrizar=false){
   const pi=Math.PI, pink='#ff287d', cream='#f7e7ca', wine='#10030a';
   const clip=x=>Math.max(0,Math.min(1,x));
   const ease=(a,b)=>{const f=clip((t-a)/(b-a));return f*f*(3-2*f)};
@@ -8,12 +8,13 @@ function secuencia(c,mono,logo,W,H,t){
   const u=Math.min(W*.198,H*.25,154), cx=W/2, cy=H/2;
   c.save();
   c.fillStyle=wine;
-  if(t<.46)c.fillRect(0,0,W,H);
+  if(cristal)c.clearRect(0,0,W,H);
+  else if(t<.46)c.fillRect(0,0,W,H);
   else c.fillRect(cx-u*2.5,cy-u*1.65,5*u,3.3*u);
   c.translate(cx,cy);
   c.scale(u,u);
   c.lineCap='round';
-  if(t<.46) {
+  if(!cristal&&t<.46) {
     const a=2*pi*ease(0,.46)-pi/2,r=Math.hypot(W,H)/u;
     c.beginPath();c.moveTo(0,0);c.arc(0,0,r,a,pi*1.5);c.closePath();c.fillStyle='#42001d';c.fill();
     c.beginPath();c.moveTo(0,0);c.lineTo(r*Math.cos(a),r*Math.sin(a));
@@ -59,7 +60,7 @@ function secuencia(c,mono,logo,W,H,t){
     const f=swell(1.355,1.938);
     c.save();
     c.beginPath();c.rect(mx+.495,-.8,4.4,.8*2);c.clip();
-    c.globalAlpha=ease(1.36,1.585);
+    c.globalAlpha=ease(1.36,1.585)*(aterrizar?1-ease(2.04,2.30):1);
     const iw=3.08,ih=iw*736/2137;
     c.translate(.58-(1-f)*1.78,.13*(1-f));c.scale(1,.65+.35*f);
     c.drawImage(logo,-iw/2,-ih/2,iw,ih);c.restore();
@@ -79,65 +80,103 @@ else window.motion=(()=>{
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animation=0;
   function intro(replay=false){
-    if((reduced.matches && !replay)||document.querySelector('.intro'))return;
-    const node=document.createElement('div');
-    node.className='intro';node.setAttribute('aria-label','Dulcinea');
-    const screen=document.createElement('canvas');
-    screen.setAttribute('aria-hidden','true');
+    if((reduced.matches&&!replay)||document.querySelector('.intro'))return;
+    const portada=document.body.classList.contains('portada');
+    const node=document.createElement('div'), screen=document.createElement('canvas');
+    node.className='intro';
+    node.setAttribute('aria-hidden','true');
+    const app=document.querySelector(portada?'main':'#app');
+    const c=screen.getContext('2d');
+    if(!c||!app)return;
+    let agua=portada?document.querySelector('.escena .agua'):null;
+    if(!portada&&window.ondasDulcinea){
+      agua=document.createElement('div');agua.className='agua';
+      node.append(agua);window.ondasDulcinea.dibujar(agua);
+    }
     node.append(screen);
-    const c=screen.getContext('2d',{alpha:false});
-    if(!c)return;
-    const app=document.querySelector('#app, .auth main');
-    let raf,delay,finished=false;
-    const finish=()=>{
+    document.body.classList.add('introducing');
+    app.setAttribute('inert','');
+    document.body.append(node);
+    let raf,finished=false,ola,delay;
+    function finish(){
       if(finished)return;
       finished=true;
-      cancelAnimationFrame(raf);clearTimeout(delay);
+      cancelAnimationFrame(raf);
+      clearTimeout(delay);
+      ola?.cancel();
       document.removeEventListener('keydown',stop);
+      window.removeEventListener('pagehide',finish);
+      reduced.removeEventListener?.('change',finish);
       node.remove();
-      document.body.classList.remove('introducing');
-      app?.removeAttribute('inert');
-    };
-    const stop=e=>{if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();finish()}};
+      document.body.classList.remove('introducing','aterrizando');
+      app.removeAttribute('inert');
+    }
+    function stop(e){if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();finish()}}
     document.addEventListener('keydown',stop);
+    window.addEventListener('pagehide',finish,{once:true});
+    reduced.addEventListener?.('change',finish);
     node.addEventListener('click',finish);
-    document.body.classList.add('introducing');
-    app?.setAttribute('inert','');
-    document.body.append(node);
-    delay=setTimeout(finish,4500);
+    // Ningún retraso de red debe bloquear la elección del perfil.
+    delay=setTimeout(finish,4600);
     const read=name=>{
-      const img=new Image();img.src='assets/'+name+'.png';return img.decode().then(()=>img);
+      const img=new Image();
+      const file='assets/'+name+'.png';
+      img.src=location.protocol==='file:'||!portada?file:'/'+file;
+      return img.decode().then(()=>img);
     };
     Promise.all([read('monograma'),read('logo')]).then(([mark,logo])=>{
       if(finished)return;
       const colored=document.createElement('canvas');
       colored.width=640;colored.height=517;
       const mono=tintaDulcinea(colored,mark);
-      const W=node.clientWidth,H=node.clientHeight;
-      const scale=Math.min(window.devicePixelRatio||1,3,Math.sqrt(3200000/(W*H)));
+      // Las ondas y el fondo se componen por separado. Solo se redibuja la marca.
+      const w=node.clientWidth,h=node.clientHeight;
+      const W=Math.min(w,790),H=Math.min(h,Math.max(W*.8,180),620);
+      const u=Math.min(W*.198,H*.25,154);
+      const scale=Math.min(window.devicePixelRatio||1,3,Math.sqrt(2400000/(W*H)));
+      screen.style.width=W+'px';screen.style.height=H+'px';
       screen.width=Math.round(scale*W);screen.height=Math.round(scale*H);
       c.setTransform(screen.width/W,0,0,screen.height/H,0,0);
-      c.fillStyle='#10030a';c.fillRect(0,0,W,H);
-      let begin,cleared=false;
-      function frame(now) {
+      const icon=portada?document.querySelector('.escena .dn').getBoundingClientRect():null;
+      const dx=icon?icon.left+icon.width/2-w/2:0,dy=icon?icon.top+icon.height/2-h/2:0;
+      if(agua?.animate&&!reduced.matches){
+        const box=agua.getBoundingClientRect();
+        const x=w/2-box.left-box.width/2,y=h/2-box.top-box.height/2;
+        ola=agua.animate([
+          {transform:`translate(${x}px,${y}px) rotate(-26deg) scale(1.24)`,opacity:.23},
+          {transform:`translate(${x}px,${y}px) rotate(-8deg) scale(1.04)`,opacity:.84,offset:.34},
+          {transform:`translate(${x}px,${y}px) rotate(2deg) scale(1.08)`,opacity:.62,offset:.71},
+          {transform:'none',opacity:1}
+        ],{duration:2840,easing:'ease-in-out',fill:'both'});
+      }
+      let begin,landing=false;
+      const ramp=v=>{const n=Math.max(0,Math.min(1,v));return n*n*(3-2*n)};
+      function frame(now){
         if(finished)return;
-        if(begin==null)begin=now;
+        begin??=now;
         const t=reduced.matches?2:(now-begin)/1000;
-        if(t>=.46&&!cleared){c.fillStyle='#10030a';c.fillRect(0,0,W,H);cleared=true}
-        secuencia(c,mono,logo,W,H,t);
-        if(t<1.96)raf=requestAnimationFrame(frame);
-        else {
-          clearTimeout(delay);
-          delay=setTimeout(()=>{
-            node.classList.add('leaving');
-            delay=setTimeout(finish,180);
-          },reduced.matches?1050:570);
+        secuencia(c,mono,logo,W,H,t,true,portada);
+        if(reduced.matches){clearTimeout(delay);delay=setTimeout(finish,1000);return}
+        if(portada&&t>=2.04){
+          // La firma se disuelve y el monograma se posa sobre el icono real.
+          const f=ramp((t-2.04)/.61);
+          if(!landing&&t>=2.18){landing=true;document.body.classList.add('aterrizando')}
+          const size=1+(icon.width*.59/u-1)*f;
+          screen.style.transform=`translate3d(${(dx+1.568*u*size)*f}px,${dy*f}px,0) scale(${size})`;
+          screen.style.opacity=String(1-ramp((t-2.42)/.29));
+          node.style.opacity=String(1-ramp((t-2.51)/.34));
+        }else if(!portada&&t>2.12){
+          const f=ramp((t-2.12)/.42);
+          screen.style.opacity=String(1-ramp((t-2.12)/.23));
+          node.style.opacity=String(1-ramp((t-2.23)/.31));
+          screen.style.transform=`scale(${1+.07*f})`;
         }
+        if(t<(portada?2.89:2.55))raf=requestAnimationFrame(frame);
+        else finish();
       }
       raf=requestAnimationFrame(frame);
     }).catch(finish);
   }
-
   // Los ocho dibujos del GIF se alternan cada 120 ms. Se conserva el archivo de
   // origen y se interpola la postura entre ellos con el reloj de la pantalla.
   const poses=[

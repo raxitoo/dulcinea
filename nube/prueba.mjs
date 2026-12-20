@@ -42,6 +42,12 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert.equal((await cliente('/salud')).ok,true)
  const lobby=await jefe('/')
  assert(lobby.includes('perfil=admin')&&lobby.includes('perfil=personal')&&!lobby.includes('/carta'))
+ const intro=html=>{
+  for(const asset of ['ondas.js','intro.css','movimiento.js'])assert(html.includes('/assets/'+asset))
+  assert(!html.includes('Omitir'))
+ }
+ intro(lobby)
+ assert(lobby.includes('data-portada'))
  assert(lobby.includes('class="capitan"')&&lobby.includes('class="garfio"'))
  assert(lobby.includes('aria-label="Administración"')&&lobby.includes('aria-label="Personal"')&&!/>(Administración|Personal)<\/a>/.test(lobby))
  const login=await jefe('/?perfil=personal')
@@ -55,7 +61,7 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  const password=randomUUID(),email='propietario@example.org'
  await jefe('/activar',{codigo,factor,otp,password,email},303)
  assert.equal((await db.query('SELECT codigo FROM dulcinea.alta')).rows.length,0)
- await jefe('/')
+ intro(await jefe('/'))
  await jefe('/team',{nick:'luz',password},200)
  const d=await jefe('/datos'),day=d.today
  assert.equal(d.admin,true)
@@ -63,7 +69,7 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert(!d.products.some(p=>/red rosada/i.test(p.name)))
  assert.deepEqual(d.products.filter(p=>p.category==='Peceras').map(p=>p.price).sort(),[25000,45000,60000])
  await cajero('/login',{email:d.team[0].email,password},303)
- await cajero('/')
+ intro(await cajero('/'))
  const parcial=await cajero('/datos')
  assert(!parcial.admin&&!parcial.sales&&!parcial.totals&&!parcial.team&&!parcial.debts&&!parcial.expenses)
  await cajero('/expense',{amount:5},403)
