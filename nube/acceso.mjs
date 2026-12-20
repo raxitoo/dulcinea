@@ -114,3 +114,18 @@ export async function entrar(q,token){
  if(!token)return
  return (await q('SELECT s.email,s.csrf,u.admin FROM sesiones s JOIN usuarios u USING(email) WHERE s.token=$1 AND s.fin>now() AND u.active AND NOT u.cambio AND u.vinculacion IS NULL',sha(token)))[0]
 }
+
+// Operación de recuperación solicitada desde el entorno privado de AWS.
+// No hay parámetros de cliente. Una orden consumida no vuelve a ejecutarse ni al revertir el despliegue.
+export async function revincular(q){
+ const digest=process.env.DUL_REVINCULAR
+ if(!/^[a-f0-9]{64}:[a-f0-9]{128}$/.test(digest||''))return
+ const [ticket]=await q("INSERT INTO limites(llave,cuenta,fin) VALUES($1,1,'infinity') ON CONFLICT DO NOTHING RETURNING cuenta",sha('vincular:'+digest))
+ if(!ticket)return
+ await q('SELECT id FROM tienda WHERE id=1 FOR UPDATE')
+ const admin=await q('UPDATE usuarios SET factor=$1,ultimo=-1,vinculacion=$2 WHERE admin AND active RETURNING email',new Secret({size:20}).base32,digest)
+ exigir(admin.length===1,'Confirma que exista una cuenta de administración activa.')
+ await q('DELETE FROM confirmaciones')
+ await q('DELETE FROM sesiones')
+ await q('DELETE FROM limites WHERE llave=$1',sha('cuenta:'+admin[0].email))
+}

@@ -4,7 +4,7 @@ export const qrTipos={nequi:'Nequi',breb:'Llave Bre-B'}
 export const dominio=()=>process.env.DUL_DOMAIN||'dulcineadnd.co'
 export const vigente="estado IN ('Recibido','Preparando')"
 const pedido=({id,day,clock,estado,contenido})=>({id,day,clock,status:estado,...contenido})
-export const tienda=async q=>(await q('SELECT active,wheel,vip FROM tienda WHERE id=1'))[0]
+export const tienda=async q=>(await q('SELECT active,wheel,vip,radio FROM tienda WHERE id=1'))[0]
 async function qr(q,pedidos){
  const códigos=await q("SELECT llave,tag FROM archivos WHERE llave IN ('nequi','breb')")
  return Object.fromEntries(códigos.filter(r=>!pedidos||pedidos.some(o=>o.status==='Preparando'&&o.payment===qrTipos[r.llave])).map(r=>[r.llave,`/carta/qr/${r.llave}/${r.tag}`]))
@@ -15,7 +15,8 @@ export async function carta(q,guest,today){
  CASE WHEN photo='' THEN '' ELSE '/carta/'||photo END AS photo FROM productos WHERE category<>'Oculto' AND price>0 ORDER BY id`)
  const orders=(await q(`SELECT * FROM pedidos WHERE guest=$1 AND (day=$2 OR ${vigente}) ORDER BY id DESC LIMIT 8`,guest,today)).map(pedido)
  const [g]=await q('SELECT percent,canje FROM sorteos WHERE guest=$1 AND day=$2',guest,today)
- return {products,orders,shop,qr:await qr(q,orders),percent:g?.percent||0,used:!!g?.canje,today,cloudAI:false,practice:false}
+ const redimidos=shop.radio?await q('SELECT premio,guest=$1 AS mio FROM cupones_radio WHERE day=$2',guest,today):[]
+ return {products,orders,shop,radio:{agotados:redimidos.map(x=>x.premio),usado:redimidos.some(x=>x.mio)},qr:orders.some(o=>o.status==='Preparando')?await qr(q,orders):{},percent:g?.percent||0,used:!!g?.canje,today,cloudAI:false,practice:false}
 }
 export async function caja(q,user,seleccion,today){
  const {admin}=user,day=admin?fecha(seleccion||today,'9998-12-31'):today

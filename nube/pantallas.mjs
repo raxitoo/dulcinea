@@ -27,7 +27,7 @@ const qr=extra=>`<img class="otpImage" width="210" height="210" alt="QR de Googl
  <details><summary>Clave para copiar</summary><code style="display:block;font-size:13px;overflow-wrap:anywhere;user-select:all;padding:10px">${extra.semilla}</code></details>`
 export function vincular(mensaje=''){
  return marco(`<h1>Vincula tu autenticador</h1>
- <p class="muted">Primero usa el código de administración que elegiste para Dulcinea. Al escanear el QR podrás ingresar los seis dígitos de Google Authenticator.</p>
+ <p class="muted">Ingresa el último código de administración que recibiste para esta activación. Al escanear el QR podrás ingresar los seis dígitos de Google Authenticator.</p>
  ${aviso(mensaje)}<form method="post" action="/activar">
  ${correo}${clave()}
  <label>Código de administración<span class="pwd"><input name="codigo" type="password" id="codigo" maxlength="256" required autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none"><button type="button" aria-pressed="false" aria-controls="codigo">Mostrar</button></span></label>

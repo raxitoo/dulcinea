@@ -1,3 +1,4 @@
+import cupones from '../app/carta/beneficios.js'
 import {randomInt} from 'node:crypto'
 import {exigir,numero,texto,lista,validarId} from './base.mjs'
 import {medios,vigente,tienda} from './lectura.mjs'
@@ -12,7 +13,7 @@ export function verificarExtra(p,e){
  exigir(tag&&e.category==='Adicionales'&&e.name.endsWith(' · '+tag)&&e.price>0,'El adicional no corresponde a la bebida.')
 }
 export async function registrar(q,{actor,day,clock,req,prod,qty,price,payment,name,order=null}){
- exigir(price>0&&price*qty<=1e9,'Revisa precio y cantidad.')
+ exigir((price>0||(price===0&&order&&prod.category==='Granizados'))&&price*qty<=1e9,'Revisa precio y cantidad.')
  const ok=await q('UPDATE productos SET stock=stock-(1-free)*$1,version=version+1 WHERE id=$2 AND (free=1 OR stock>=$1) RETURNING id',qty,prod.id)
  exigir(ok.length,'Existencias insuficientes.')
  await q(`INSERT INTO ventas(day,clock,product,name,price,qty,cost,ref,payment,actor,request,weborder)
@@ -35,7 +36,9 @@ export async function cliente(q,op,p,guest,day,clock){
  exigir(!pendientes.some(r=>r.guest===guest),'Ya hay un pedido en curso.')
  exigir(pendientes.length<120,'Hay muchos pedidos. Consulta a la barra.')
  const [premio]=await q('SELECT percent FROM sorteos WHERE guest=$1 AND day=$2 AND canje IS NULL',guest,day)
- const pct=shop.wheel&&premio?premio.percent:0
+ const radio=p.radio?numero(p.radio,1,24):0
+ if(radio)exigir(shop.radio,'La promoción ya terminó. Actualiza tu pedido.')
+ const pct=!radio&&shop.wheel&&premio?premio.percent:0
  let total=0,discount=0
  const lines=[],preparations=[],cantidades=new Map()
  for(const row of lista(p.cart)){
@@ -49,7 +52,14 @@ export async function cliente(q,op,p,guest,day,clock){
   lines.push({id:b.id,name:b.name,category:b.category,original:b.price,price,qty})
   cantidades.set(b.id,qty)
  }
- exigir(total===numero(p.total,1),'El total cambió. Revisa el pedido.')
+ let pase=null
+ if(radio){
+  pase=cupones.calcular(radio,lines)
+  exigir(pase,'Faltan productos para esta promoción.')
+  discount=pase.ahorro
+  total-=discount
+ }
+ exigir(total===numero(p.total,radio?0:1),'El total cambió. Revisa el pedido.')
  for(const grupo of lista(p.groups)){
   exigir(grupo&&typeof grupo==='object')
   const b=lines.find(x=>x.id===grupo.id),qty=numero(grupo.qty,1,50)
@@ -66,22 +76,32 @@ export async function cliente(q,op,p,guest,day,clock){
   if(extras.length)preparations.push({name:b.name,qty,extras})
  }
  exigir([...cantidades.values()].every(n=>n===0),'Revisa las cantidades y adicionales.')
- const detalle={alias:texto(p.alias,40),pickup:texto(p.pickup,40),payment:p.payment,total,discount,prize:discount?pct:0,lines,preparations}
+ if(pase){
+  const linea=lines.find(l=>l.id===pase.producto)
+  if(linea.qty>pase.premio.uds)lines.push({...linea,qty:linea.qty-pase.premio.uds})
+  linea.qty=pase.premio.uds
+  linea.price-=pase.cada
+ }
+ const detalle={alias:texto(p.alias,40),pickup:texto(p.pickup,40),payment:p.payment,total,discount,prize:pase?pase.premio.pct:discount?pct:0,lines,preparations,...(pase?{beneficio:pase.premio.titulo}:{})}
  const [o]=await q(`INSERT INTO pedidos(day,clock,guest,request,estado,contenido) VALUES($1,$2,$3,$4,'Recibido',$5) RETURNING id`,day,clock,guest,p.request,JSON.stringify(detalle))
- if(discount)await q('UPDATE sorteos SET canje=$1 WHERE guest=$2 AND day=$3 AND canje IS NULL',o.id,guest,day)
+ if(pase){
+  const [reserva]=await q('INSERT INTO cupones_radio(day,guest,premio,pedido) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING premio',day,guest,radio,o.id)
+  exigir(reserva,'Este premio ya se reservó o usaste otra promoción hoy. Actualiza tu pedido.',409)
+ }else if(discount)await q('UPDATE sorteos SET canje=$1 WHERE guest=$2 AND day=$3 AND canje IS NULL',o.id,guest,day)
 }
 export async function atender(q,p,actor,day,clock){
  const [r]=await q(`SELECT * FROM pedidos WHERE id=$1 AND ${vigente} FOR UPDATE`,numero(p.id,1))
  exigir(r&&['Preparando','Cancelado','Entregado'].includes(p.status),'Ese pedido ya se cerró o cambió.')
  if(p.status==='Entregado'){
   exigir(p.confirmed==='1'&&medios.includes(p.payment),'Confirma el pago y la entrega.')
-  for(const l of r.contenido.lines){
+  for(const [i,l] of r.contenido.lines.entries()){
    const prod=await buscar(q,l.id)
    exigir(prod.name===l.name&&prod.category===l.category&&prod.price===l.original,'Cambió el producto. Verifica el pedido.')
-   await registrar(q,{actor,day,clock,req:'pedido:'+r.id+':'+l.id,prod,qty:l.qty,price:l.price,payment:p.payment,name:l.name,order:r.id})
+   await registrar(q,{actor,day,clock,req:'pedido:'+r.id+':'+l.id+':'+i,prod,qty:l.qty,price:l.price,payment:p.payment,name:l.name,order:r.id})
   }
   r.contenido.payment=p.payment
  }else if(p.status==='Cancelado'){
+  await q('DELETE FROM cupones_radio WHERE pedido=$1',r.id)
   await q('UPDATE sorteos SET canje=NULL WHERE canje=$1 AND day=$2',r.id,day)
  }
  await q('UPDATE pedidos SET estado=$1,actor=$2,contenido=$3 WHERE id=$4',p.status,actor,JSON.stringify(r.contenido),r.id)

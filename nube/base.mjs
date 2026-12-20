@@ -5,7 +5,7 @@ import { createHash,randomBytes } from 'node:crypto'
 let pool
 async function conectar(){
  const cfg=await createDatabaseConnector().pgConfig()
- const p=new pg.Pool({...cfg,max:2,idleTimeoutMillis:12000,connectionTimeoutMillis:10000})
+ const p=new pg.Pool({...cfg,max:3,keepAlive:true,idleTimeoutMillis:35000,connectionTimeoutMillis:4600,query_timeout:8500})
  p.on('error',()=>console.error('Se cerró una conexión inactiva a PostgreSQL'))
  return p
 }

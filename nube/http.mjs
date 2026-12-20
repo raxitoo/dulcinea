@@ -1,6 +1,6 @@
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
-import {entrar,iniciar,estadoAlta,terminar} from './acceso.mjs'
+import {entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
@@ -47,8 +47,9 @@ async function servir(req,tx){
   await q('SET LOCAL search_path = pg_catalog, dulcinea')
   const ahora=hora(),today=ahora.slice(0,10),clock=ahora.slice(11,16)
   if(path==='salud'){
+   await revincular(q)
    await q('SELECT id FROM tienda WHERE id=1')
-   return json({ok:true,version:8})
+   return json({ok:true,version:9})
   }
   if(!post&&path==='activar')return login(true,'',await estadoAlta(q))
   if(post&&path==='confirmar'){

@@ -60,7 +60,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  }
  if(op==='shopSettings'){
   const vip=p.vip===undefined?null:p.vip.trim()?telefono(p.vip):''
-  return q('UPDATE tienda SET active=$1,wheel=$2,vip=COALESCE($3,vip) WHERE id=1',p.active==='1',p.wheel==='1',vip)
+  return q('UPDATE tienda SET active=$1,wheel=$2,vip=COALESCE($3,vip),radio=COALESCE($4,radio) WHERE id=1',p.active==='1',p.wheel==='1',vip,p.radio===undefined?null:p.radio==='1')
  }
  if(op==='paycode'){
   exigir(Object.hasOwn(qrTipos,p.kind))
