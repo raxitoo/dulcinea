@@ -4,7 +4,7 @@ export const qrTipos={nequi:'Nequi',breb:'Llave Bre-B'}
 export const dominio=()=>process.env.DUL_DOMAIN||'dulcineadnd.co'
 export const vigente="estado IN ('Recibido','Preparando')"
 const pedido=({id,day,clock,estado,contenido})=>({id,day,clock,status:estado,...contenido})
-export const tienda=async q=>(await q('SELECT active,wheel FROM tienda WHERE id=1'))[0]
+export const tienda=async q=>(await q('SELECT active,wheel,vip FROM tienda WHERE id=1'))[0]
 async function qr(q,pedidos){
  const códigos=await q("SELECT llave,tag FROM archivos WHERE llave IN ('nequi','breb')")
  return Object.fromEntries(códigos.filter(r=>!pedidos||pedidos.some(o=>o.status==='Preparando'&&o.payment===qrTipos[r.llave])).map(r=>[r.llave,`/carta/qr/${r.llave}/${r.tag}`]))
@@ -31,6 +31,7 @@ export async function caja(q,user,seleccion,today){
  datos.directo=!!config.dominio_personal
  datos.domain=config.dominio_personal||dominio()
  datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
+ datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
  datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados ORDER BY id DESC')
  datos.sales=await q('SELECT id,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)

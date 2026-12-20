@@ -188,6 +188,15 @@ function checkout(){
  <button class="btn" type="submit">${demo?'Simular pedido':state.practice?'Enviar a caja de prueba':'Enviar pedido'}</button></form>${button('cart','Volver al pedido','btn ghost')}`);
 }
 const numLabel=n=>n+' producto'+(n===1?'':'s');
+function vip(){
+ const listo=/^[1-9]\d{7,14}$/.test(state.shop.vip);
+ show('vip','Reserva VIP',`<p>Elige cuándo quieres venir y cuántas personas te acompañan.</p>
+ <form id="reserva"><label>Fecha<input type="date" name="fecha" required min="${day()}"></label>
+ <div class="duoVip"><label>Hora en Colombia<input name="hora" type="time" required></label>
+ <label>Personas<input type="number" name="personas" value="2" required min="1" max="999" inputmode="numeric"></label></div>
+ <small>${listo||demo?'Dulcinea debe confirmar la disponibilidad por WhatsApp.':'Pronto podrás reservar por WhatsApp. Mientras tanto, consulta en la barra.'}</small>
+ <button class="btn" type="submit" ${listo||demo?'':'disabled'}>${demo?'Vista previa del mensaje':'Abrir WhatsApp'}</button></form>`);
+}
 function roulette(){
  const already=state.percent;
  show('wheel','Ruleta Dulcinea',`<div id="wheelWrap">${wheel()}</div><div class="center" id="win">${already?reward():'<b>5 %, 10 % o 15 %</b><p>Un giro gratis al día en este navegador. Solo en granizados. Se usa en un pedido y vence hoy a medianoche en Colombia.</p>'+button('spin','Girar gratis')}</div>`);
@@ -266,6 +275,7 @@ document.addEventListener('click',e=>{
  if(a==='reload')return refresh(true);
  if(!state)return;
  switch(a){
+ case 'vip':vip();break;
  case 'menu':browse5(category);break;
  case 'search':$('#search').hidden=false;$('#search input').focus();break;
  case 'closeSearch':$('#search input').value='';$('#search').hidden=true;updateCatalog();break;
@@ -291,6 +301,15 @@ $('#search input').oninput=updateCatalog;
 sheet.addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const f=e.target,fields=Object.fromEntries(new FormData(f));
+ if(f.id==='reserva'){
+  const {fecha,hora,personas}=fields;
+  if(!(Date.parse(fecha+'T'+hora+':00-05:00')>Date.now()))return warn('Elige una fecha y una hora futuras.');
+  const texto=`¡Hola, Dulcinea! Quisiera reservar el VIP el ${fecha.split('-').reverse().join('/')} a las ${hora} para ${personas} ${personas==='1'?'persona':'personas'}. ¿Hay disponibilidad?`;
+  if(demo)return show('vip','Mensaje de prueba',`<p>${esc(texto)}</p><small>Simulación sin envío.</small>`);
+  if(!/^[1-9]\d{7,14}$/.test(state.shop.vip))return warn('Las reservas por WhatsApp todavía no están disponibles.');
+  location.assign('https://wa.me/'+state.shop.vip+'?text='+encodeURIComponent(texto));
+  return;
+ }
  if(f.id==='connect'){
   try{const dest=new URL(fields.url);if(dest.protocol!=='https:'||dest.username||dest.password||!['/','/carta','/carta/'].includes(dest.pathname)||dest.search||dest.hash)throw Error();try{localStorage.setItem('dulCartaHost',dest.origin+'/carta/')}catch{}location.assign(dest.origin+'/carta/')}catch{warn('Escribe el enlace HTTPS de la carta de Dulcinea.')}
   return;

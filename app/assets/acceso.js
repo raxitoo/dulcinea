@@ -9,7 +9,7 @@ if (reveal) reveal.addEventListener('click', () => {
 });
 
 if(reveal && !document.querySelector('[role=alert]')){
-  motion.intro();
+
   document.querySelector('form').addEventListener('submit',()=>{
     try{sessionStorage.setItem('entrada-caja','login')}catch{}
   });

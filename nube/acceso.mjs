@@ -69,7 +69,7 @@ export async function iniciar(q,f,ip,primerAcceso=false){
   return desafio(q,u)
  }
  if(estado==='pendiente')return {error:'Primero vincula Google Authenticator con la cuenta de administración.',pendiente:true}
- if(!u||!correcta)return error
+ if(!u||!correcta||(f.perfil==='personal'&&u.admin)||(f.perfil==='admin'&&!u.admin))return error
  if(u.admin){
   const indice=validar(u.factor,f.otp)
   if(indice===null||indice<=Number(u.ultimo)||u.vinculacion)return error

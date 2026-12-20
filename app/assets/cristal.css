@@ -179,3 +179,11 @@ body .aiOrb:focus-visible{outline:3px solid #ffdf91;outline-offset:3px}
  body:has(#app) button.aiOrb{top:clamp(75px,calc(var(--alto,12%) - var(--size)/2),calc(100dvh - 145px))}
  body:has(#app) .page-head h1{padding-right:44px}
 }
+
+.filaFiel{padding-block:16px;border-top:1px solid #fbc8c823}
+@media(max-width:630px){
+ .ops.walletTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ops.walletTabs button:has(.floatIcon){justify-content:flex-start;min-height:44px}
+ .filaFiel .product-name{gap:6px;font-size:.9rem}
+ .filaFiel button{padding-inline:12px}
+}

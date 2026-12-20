@@ -53,7 +53,7 @@ const caja=(()=>{
         t.units+=row.qty;t.entries++;t.amount+=row.qty*row.price;byDay.set(row.day,t);
       }
       return {day,today,firstDay,admin,qr:data.qr,shop:data.shop,orders:data.orders.filter(o=>admin?o.day===day||['Recibido','Preparando'].includes(o.status):['Recibido','Preparando'].includes(o.status)),products:products.slice().sort((a,b)=>a.name.localeCompare(b.name,'es')),
-        ...(admin?{movement,lastOut,expenses:data.expenses,debts,sales:sales.filter(s=>s.day===day).reverse(),totals:[...byDay.values()]}:{})};
+        ...(admin?{movement,lastOut,fieles:data.fieles||[],expenses:data.expenses,debts,sales:sales.filter(s=>s.day===day).reverse(),totals:[...byDay.values()]}:{})};
     },
     save:async (type,f)=>{
       const {sales,products,debts}=data;
@@ -68,8 +68,16 @@ const caja=(()=>{
         data.expenses=data.expenses.filter(x=>x.id!==+f.id);
       }else if(type==='paycode'){
         if(f.remove)delete data.qr[f.kind];else data.qr[f.kind]=f.image;
+      }else if(type==='fiel'){
+        const telefono=f.telefono.replace(/\D/g,'').replace(/^(3\d{9})$/,'57$1');
+        data.fieles??=[];
+        if(!/^[1-9]\d{7,14}$/.test(telefono))throw Error('Revisa el número.');
+        if(data.fieles.some(x=>x.telefono===telefono))throw Error('Este número ya está registrado.');
+        data.fieles.unshift({id:Date.now(),telefono,desde:today});
+      }else if(type==='quitarFiel'){
+        data.fieles=data.fieles.filter(p=>p.id!==+f.id);
       }else if(type==='shopSettings'){
-        data.shop={active:f.active==='1',wheel:f.wheel==='1'};
+        data.shop={vip:f.vip||'',active:f.active==='1',wheel:f.wheel==='1'};
       }else if(type==='manageOrder'){
         const order=data.orders.find(o=>o.id===+f.id);if(!order||!['Recibido','Preparando'].includes(order.status))throw Error('Pedido cerrado.');
         if(f.status==='Entregado'){

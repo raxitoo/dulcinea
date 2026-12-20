@@ -4,6 +4,14 @@ import {medios,qrTipos} from './lectura.mjs'
 import {equipo} from './acceso.mjs'
 import {subir} from './archivos.mjs'
 
+function telefono(valor){
+ const raw=String(valor||'').trim()
+ exigir(/^\+?[\d\s().-]{8,30}$/.test(raw),'Revisa el número de teléfono.')
+ let tel=raw.replace(/\D/g,'')
+ if(/^3\d{9}$/.test(tel)&&!raw.startsWith('+'))tel='57'+tel
+ exigir(/^[1-9]\d{7,14}$/.test(tel)&&(!tel.startsWith('57')||tel.length===12),'Ingresa el celular de 10 cifras o incluye el código de país.')
+ return tel
+}
 const categorias=['Cervezas','Licores','Granizados','Peceras','Bebidas','Adicionales','Oculto']
 const gastos=['Personal','Arriendo','Servicios','Insumos','Transporte','Otros']
 const cambio='Otra persona modificó el registro. Actualiza la pantalla.'
@@ -39,7 +47,20 @@ export async function cambioCaja(q,op,p,user,today,clock){
  if(op==='manageOrder')return atender(q,p,actor,today,clock)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
- if(op==='shopSettings')return q('UPDATE tienda SET active=$1,wheel=$2 WHERE id=1',p.active==='1',p.wheel==='1')
+ if(op==='fiel'){
+  const nuevo=await q('INSERT INTO fieles(telefono,desde) VALUES($1,$2) ON CONFLICT(telefono) DO NOTHING RETURNING id',telefono(p.telefono),today)
+  exigir(nuevo.length,'Este número ya está registrado.')
+  return
+ }
+ if(op==='quitarFiel'){
+  const dato=await q('DELETE FROM fieles WHERE id=$1 AND telefono=$2 RETURNING id',numero(p.id,1),telefono(p.telefono))
+  exigir(dato.length,'Actualiza la lista de clientes.')
+  return
+ }
+ if(op==='shopSettings'){
+  const vip=p.vip===undefined?null:p.vip.trim()?telefono(p.vip):''
+  return q('UPDATE tienda SET active=$1,wheel=$2,vip=COALESCE($3,vip) WHERE id=1',p.active==='1',p.wheel==='1',vip)
+ }
  if(op==='paycode'){
   exigir(Object.hasOwn(qrTipos,p.kind))
   await subir(q,p.kind,p.remove==='1'?'remove':p.image)

@@ -88,7 +88,7 @@ function nav(){
   return `<header><div class="wrap top">
    <button class="brand" data-page="${data.admin?'resumen':'caja'}">${data.admin?`<img src="assets/adminea.png" alt="Adminea">`:`<img src="assets/dulcipersonal.png" alt="Dulcipersonal">`}</button>
 
-   <nav class="dock5" aria-label="Secciones">${(data.admin?choices:[['caja','sales','Caja'],['pedidos','bag','Pedidos']]).map(([key,ico,text])=>`<button type="button" data-page="${key}" title="${esc(text)}" aria-label="${esc(text)}" ${((data.admin&&['gastos','informes'].includes(view.page)?'cartera':data.admin&&view.page==='pedidos'?'resumen':view.page)===key)?'aria-current="page"':''}>${Dulce.tile(ico)}</button>`).join('')}</nav>
+   <nav class="dock5" aria-label="Secciones">${(data.admin?choices:[['caja','sales','Caja'],['pedidos','bag','Pedidos']]).map(([key,ico,text])=>`<button type="button" data-page="${key}" title="${esc(text)}" aria-label="${esc(text)}" ${((data.admin&&['gastos','informes','fieles'].includes(view.page)?'cartera':data.admin&&view.page==='pedidos'?'resumen':view.page)===key)?'aria-current="page"':''}>${Dulce.tile(ico)}</button>`).join('')}</nav>
    <div class="end group">
     ${caja.demo?'<button data-act="demo" class="demo">Demo</button>':data.practice?'<span class="demo">Prueba</span>':''}
     ${data.admin?tool('alerts','bell','Alertas de inventario','','tool circle bell '+(stockAlerts().length?'notify':'')):''}
@@ -97,11 +97,11 @@ function nav(){
   </div></header>`;
 }
 function pageHead() {
-  const name={resumen:'Inicio',inventario:'Inventario',ventas:'Ventas',cartera:'Wallet',gastos:'Wallet',informes:'Wallet',pedidos:'Pedidos',card:'DULCICARD',caja:'Registro de caja'}[view.page];
+  const name={resumen:'Inicio',inventario:'Inventario',ventas:'Ventas',cartera:'Wallet',fieles:'Wallet',gastos:'Wallet',informes:'Wallet',pedidos:'Pedidos',card:'DULCICARD',caja:'Registro de caja'}[view.page];
   const dateButton=`<button type="button" class="subtle choose-day" data-act="date">${icon('calendar',18)}${data.day===data.today?'Hoy, ':''}${dateText(data.day)}</button>`;
-  const main=view.page==='pedidos'?(data.admin?action('shop','Dulciclientes','bag','primary'):''):view.page==='gastos'?action('newExpense','Registrar gasto','plus','primary'):view.page==='inventario'?action('product','Agregar producto','plus','primary'):view.page==='cartera'?action('debt','Agregar fiado','plus','primary'):action('sale','Nueva venta','plus','primary');
+  const main=view.page==='fieles'?action('fiel','Registrar','plus','primary'):view.page==='pedidos'?(data.admin?action('shop','Dulciclientes','bag','primary'):''):view.page==='gastos'?action('newExpense','Registrar gasto','plus','primary'):view.page==='inventario'?action('product','Agregar producto','plus','primary'):view.page==='cartera'?action('debt','Agregar fiado','plus','primary'):action('sale','Nueva venta','plus','primary');
   document.title=data.admin?'Adminea':'Dulcipersonal';
-  return `<div class="page-head"><h1>${Dulce.tile(({resumen:'grid',inventario:'box',ventas:'sales',cartera:'wallet',gastos:'coin',informes:'bars',pedidos:'bag',card:'card',caja:'sales'})[view.page])}<span>${name}</span></h1><div class="group">${(['inventario','cartera','caja'].includes(view.page)||!data.admin)?'':dateButton}${['caja','informes'].includes(view.page)?'':main}</div></div>`;
+  return `<div class="page-head"><h1>${Dulce.tile(({resumen:'grid',inventario:'box',ventas:'sales',cartera:'wallet',fieles:'user',gastos:'coin',informes:'bars',pedidos:'bag',card:'card',caja:'sales'})[view.page])}<span>${name}</span></h1><div class="group">${(['inventario','cartera','fieles','caja'].includes(view.page)||!data.admin)?'':dateButton}${['caja','informes'].includes(view.page)?'':main}</div></div>`;
 }
 function smooth(pts) {
   if(!pts.length)return '';
@@ -353,7 +353,7 @@ function filterRow() {
   const [placeholder,options]={
     ventas:['Buscar producto',[['all','Todas las ventas'],['active','Vigentes'],['void','Anuladas']]],
     inventario:['Buscar producto',[['all','Todo el inventario'],['low','Por reponer'],['sold','Agotados']]],
-    cartera:['Buscar dulcideudor',[['all','Todas las deudas'],['active','Con saldo'],['paid','Pagadas']]]
+    cartera:['Buscar dulcideudor',[['all','Pendientes'],['paid','Historial de pagos']]]
   }[view.page];
   return `<div class="filters"><label class="search">${icon('search',18)}<input type="search" value="${esc(view.query)}" aria-label="${placeholder}" placeholder="${placeholder}" id="query"></label>${select('Filtrar','filter',options,view.filter)}</div>`;
 }
@@ -362,12 +362,13 @@ function filteredList(){
   const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   const rows=({ventas:data.sales,inventario:data.products,cartera:data.debts})[tab].filter(r=>{
     if(!normalize(r.name).includes(normalize(view.query.trim())))return false;
+    if(tab==='cartera')return filter==='paid'?r.paid>=r.amount:r.paid<r.amount;
     if(filter==='all')return true;
     if(tab==='ventas')return filter==='active'?r.qty>0:r.qty===0;
     if(tab==='inventario')return !r.free&&(filter==='low'?r.stock<r.pack:r.stock===0);
     return filter==='paid'?r.paid===r.amount:r.paid<r.amount;
   });
-  if(!rows.length)return empty(view.query||filter!=='all'?'Sin coincidencias. Prueba otro filtro.':{inventario:'Agrega el primer producto para empezar a vender.',ventas:'No hay ventas en esta fecha.',cartera:'No hay deudas registradas.'}[tab]);
+  if(!rows.length)return empty(view.query||filter!=='all'?'Sin coincidencias. Prueba otro filtro.':{inventario:'Agrega el primer producto para empezar a vender.',ventas:'No hay ventas en esta fecha.',cartera:'No quedan fiados pendientes.'}[tab]);
   const list=rows.slice(0,view.limit);
   const more=rows.length>list.length?`<div class="load-more">${action('next','Ver más ('+(rows.length-list.length)+')')}</div>`:'';
   if(tab==='ventas')return salesList(list)+more;
@@ -390,7 +391,7 @@ function medios(){
 function listings(){
   const more=view.page==='inventario'?smallStats([['Productos',num(data.products.length)],['Unidades en stock',num(data.products.reduce((sum,p)=>sum+p.stock,0))],['Por reponer',num(stockAlerts().length)]]):
     view.page==='cartera'?smallStats([['Saldo pendiente',money(balance())],['Abonos acumulados',money(data.debts.reduce((sum,d)=>sum+d.paid,0))],['Deudas activas',num(data.debts.filter(d=>d.paid<d.amount).length)]]):'';
-  return `<div class="stack">${more}${view.page==="cartera"?clientsList():""}${view.page==='ventas'?'<div>'+action('medios','Medios de pago','wallet')+'</div>':''}<section class="panel records list-page">${filterRow()}<div id="rows">${filteredList()}</div></section></div>`;
+  return `<div class="stack">${more}${view.page==="cartera"&&view.filter!=="paid"?clientsList():""}${view.page==='ventas'?'<div>'+action('medios','Medios de pago','wallet')+'</div>':''}<section class="panel records list-page">${filterRow()}<div id="rows">${filteredList()}</div></section></div>`;
 }
 // V3. La barra inferior conserva sus cinco iconos. Herramientas de operación.
 const expenseTypes=['Personal','Arriendo','Servicios','Insumos','Transporte','Otros'];
@@ -401,7 +402,7 @@ const orderText=()=> 'Pedidos'+(activeOrders().length?' · '+activeOrders().leng
 const pageButton=(key,label,ico)=>`<button class="subtle" data-page="${key}" aria-pressed="${view.page===key}">${Dulce.tile(ico)}${label}</button>`;
 function operationsBar(){
  if(!data.admin)return view.page==='pedidos'?'<div class="ops">'+pageButton('caja','Volver a caja','sales')+action('refresh','Actualizar','refresh')+'</div>':'';
- if(['cartera','informes','gastos'].includes(view.page))return `<div class="ops walletTabs">${pageButton('cartera','Fiados','wallet')}${pageButton('informes','Informes','bars')}${pageButton('gastos','Gastos','coin')}</div>`;
+ if(['cartera','informes','gastos','fieles'].includes(view.page))return `<div class="ops walletTabs">${pageButton('cartera','Fiados','wallet')}${pageButton('fieles','Clientes fieles','user')}${pageButton('informes','Informes','bars')}${pageButton('gastos','Gastos','coin')}</div>`;
  if(view.page==='pedidos')return '<div class="ops">'+pageButton('resumen','Inicio','grid')+action('refresh','Actualizar','refresh')+'</div>';
  return '';
 }
@@ -453,14 +454,23 @@ function expenseDialog(){
  dialog('Registrar gasto',form('expense',nonce()+dateField()+`<label>Tipo<select name="category">${expenseTypes.map(t=>'<option>'+t+'</option>').join('')}</select></label>`+
  nameField('Persona o concepto')+numberField('Valor pagado (COP)','amount')+'<p class="muted">Elige Personal y usa el mismo nombre para agrupar los pagos del mes.</p>','Guardar gasto'));
 }
+function fielesPage(){
+ const list=data.fieles||[];
+ return `<section class="panel"><div class="section-top"><h2>Clientes fieles</h2><span class="badge">${list.length}</span></div>
+  <p class="muted">Solo guardamos el celular y la fecha de registro. Pide permiso antes de agregar un número.</p>
+  ${list.map(p=>`<div class="section-top filaFiel"><div class="product-name">${titleIcon('user','gold')}<div><b>+${esc(p.telefono)}</b><small>Desde el ${dateText(p.desde)}</small></div></div>${action('quitarFiel','Quitar','','subtle','data-id="'+p.id+'"')}</div>`).join('')||empty('Todavía no has registrado clientes.',action('fiel','Registrar celular','user'))}
+ </section>`;
+}
 function clientsList(){
  const people=new Map();
  for(const d of data.debts){
+  if(d.paid>=d.amount)continue;
   const key=d.name.trim().toLocaleLowerCase('es').replace(/\s+/g,' ');
   let p=people.get(key)||{name:d.name,n:0,total:0};
   p.n++;p.total+=d.amount-d.paid; people.set(key,p);
  }
- return `<section class="panel"><div class="section-top"><h2>Dulciclientes</h2><span class="dim">${people.size}</span></div><p class="muted">Fiados agrupados por nombre. Toca un nombre para ver sus movimientos.</p>
+ if(!people.size)return '';
+ return `<section class="panel"><div class="section-top"><h2>Dulcideudores</h2><span class="dim">${people.size}</span></div><p class="muted">Fiados agrupados por nombre. Toca un nombre para ver sus movimientos.</p>
  ${[...people.values()].sort((a,b)=>b.total-a.total).map(p=>`<button class="vrow" data-act="person" data-person="${esc(p.name)}"><div class="product-name">${titleIcon('user',p.total?'pink':'gold')}<div><b>${esc(p.name)}</b><small>${p.total?'Dulcideudor':'Al día'} · ${p.n} registro${p.n===1?'':'s'}</small></div></div><strong>${money(p.total)}</strong></button>`).join('')||empty('Los nombres aparecerán con el primer fiado.')}</section>`;
 }
 function qrMarkup(method){
@@ -496,10 +506,12 @@ function qrEditor(k){
 }
 function shopDialog(){
  const state=data.shop;
- const address=caja.demo?'':location.origin+'/carta/';
+ const address=caja.demo?'':location.hostname==='dulcinea.amplify.app'?'https://dulciclientes.aglowwalnut32.chatgpt.site/':location.origin+'/carta/';
  dialog('Dulciclientes',form('shopSettings',
- (caja.demo?'<p class="muted">En la demo puedes simular estas opciones. Para recibir pedidos abre la carta del servidor.</p>':`<a href="/carta/" target="_blank" rel="noopener" class="text-link">Abrir la carta</a><label>Enlace para clientes<input readonly value="${esc(address)}"></label>`)+
- `<label>Pedidos de la carta<select name="active"><option value="0">En pausa</option><option value="1" ${state.active?'selected':''}>Recibir pedidos</option></select></label><label>Ruleta de descuentos<select name="wheel"><option value="0">Desactivada</option><option value="1" ${state.wheel?'selected':''}>Activada · 5, 10 o 15 %</option></select></label>
+ (caja.demo?'<p class="muted">En la demo puedes simular estas opciones. Para recibir pedidos abre la carta del servidor.</p>':`<a href="${esc(address)}" target="_blank" rel="noopener" class="text-link">Abrir la carta</a><label>Enlace para clientes<input readonly value="${esc(address)}"></label>`)+
+ `<label>WhatsApp para reservas VIP<input type="tel" name="vip" value="${esc(state.vip||'')}" maxlength="30" autocomplete="off" placeholder="Celular de la empresa"></label>
+ <small class="muted">Este número será público. Para Colombia escribe 10 cifras. Déjalo vacío para desactivar el contacto.</small>
+ <label>Pedidos de la carta<select name="active"><option value="0">En pausa</option><option value="1" ${state.active?'selected':''}>Recibir pedidos</option></select></label><label>Ruleta de descuentos<select name="wheel"><option value="0">Desactivada</option><option value="1" ${state.wheel?'selected':''}>Activada · 5, 10 o 15 %</option></select></label>
  <small class="muted">Un giro por navegador y día de Colombia. Solo descuenta granizados. Revisa precios, disponibilidad, fotos y las condiciones de tu promoción antes de activar.</small>`,'Guardar'));
 }
 function orderLines(o){
@@ -533,7 +545,7 @@ function staff(){
 function draw(animate=false) {
   if(!data.admin&&view.page!=='pedidos')view.page='caja';
   chartState=null;watch.disconnect();
-  const content=view.page==='pedidos'?ordersPage():view.page==='gastos'?expensesPage():view.page==='informes'?reports():view.page==='resumen'?summary():view.page==='card'?cardPage():view.page==='caja'?staff():listings();
+  const content=view.page==='fieles'?fielesPage():view.page==='pedidos'?ordersPage():view.page==='gastos'?expensesPage():view.page==='informes'?reports():view.page==='resumen'?summary():view.page==='card'?cardPage():view.page==='caja'?staff():listings();
   const prior=$('nav [aria-current]')?.offsetLeft;
   app.innerHTML=nav()+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${operationsBar()}${content}
    <footer>${caja.demo?'Demostración con datos ficticios · Solo en esta pestaña':''}<span>© 2026 · Desarrollado por dulcinea.dnd · COP</span></footer></main>`;
@@ -566,7 +578,7 @@ function hideLoader(started,duration=500){
   },Math.max(0,min-(performance.now()-started)));
 }
 function safePage(page){
-  return (choices.some(item=>item[0]===page)||['informes','gastos','pedidos'].includes(page))?page:'resumen';
+  return (choices.some(item=>item[0]===page)||['informes','gastos','pedidos','fieles'].includes(page))?page:'resumen';
 }
 async function load(day, page, mode='stay', messageOnSuccess='') {
   const id=++inFlight;
@@ -706,7 +718,7 @@ function correction(s){
 function accountDialog(d){
   dialog('Dulcideudor · Abonos',form('account',hidden('id',d.id)+hidden('oldpaid',d.paid)+hidden('oldamount',d.amount)+hidden('oldname',d.name)+
   nameField('Nombre del dulcideudor',d.name)+numberField('Deuda inicial (COP)','amount',d.amount)+numberField('Abonos acumulados (COP)','paid',d.paid,0)+
-  '<span class="muted">Escribe el total abonado hasta la fecha, incluyendo el último pago.</span><div class="section-top"><span>Saldo pendiente</span><b id="outstanding"></b></div>','Actualizar saldo'));
+  '<span class="muted">Escribe el total abonado hasta la fecha, incluyendo el último pago.</span>'+ (d.paid<d.amount?action('pagarTodo','Saldar fiado','wallet'):'')+'<div class="section-top"><span>Saldo pendiente</span><b id="outstanding"></b></div>','Actualizar saldo'));
   updateAccount();
 }
 function updateAccount() {
@@ -736,7 +748,7 @@ function connectBusiness(){
     '<p class="muted">Comprueba el dominio con administración antes de ingresar tus datos. Para volver a la demo, abre la app de nuevo.</p>','Abrir la caja'));
 }
 function profile(){
-  dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · Carta y ruleta','bag'):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
+  dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('product','Agregar producto','plus')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · VIP y carta','bag'):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
   (caja.demo?action('role',data.admin?'Ver como personal':'Ver como administración','user')+(document.querySelector('meta[name="cliente-dulcinea"]')?action('connect','Conectar al servidor','lock'):'')+action('demo','Acerca de la demo','info'):
     action('logout','Cerrar sesión','exit'))+'</div>');
 }
@@ -752,7 +764,7 @@ function go(page,day=data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -808,6 +820,14 @@ document.addEventListener('click',async e=>{
   const {act,page,id}=el.dataset;
   if(page){await go(page);return}
   switch(act){
+    case 'pagarTodo':{
+      const f=el.form;f.elements.paid.value=f.elements.amount.value;updateAccount();
+      break;}
+    case 'fiel':dialog('Registrar cliente fiel',form('fiel','<label>Celular<input type="tel" name="telefono" required minlength="8" maxlength="30" autocomplete="off" placeholder="Celular o indicativo y número"></label><small class="muted">Para Colombia basta con 10 dígitos.</small>','Registrar'));break;
+    case 'quitarFiel':{
+      const p=data.fieles.find(x=>x.id===+id);
+      if(p)dialog('Quitar cliente fiel',form('quitarFiel',hidden('id',p.id)+hidden('telefono',p.telefono)+`<p>¿Quitar +${esc(p.telefono)} de la lista de clientes fieles?</p>`,'Quitar'));
+      break;}
     case 'rank':view.rank=el.dataset.rank;draw();break;
     case 'person':view.query=el.dataset.person;view.filter='all';draw();$('#rows').scrollIntoView({block:'center',behavior:'smooth'});break;
     case 'newExpense':expenseDialog();break;
@@ -862,7 +882,7 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.dataset.choice==='range'){view.range=Number(e.target.value);draw()}
-  if(e.target.dataset.choice==='filter'){view.filter=e.target.value;view.limit=20;refreshList()}
+  if(e.target.dataset.choice==='filter'){view.filter=e.target.value;view.limit=20;view.page==='cartera'?draw():refreshList()}
 });
 function fromUrl(mode){
   if(modal.open)modal.close();
@@ -980,7 +1000,7 @@ Dulce.init(()=>({role:data.admin?'admin':'personal',d:data,query:question=>caja.
  if(['informes','cartera','inventario','pedidos','gastos'].includes(a))go(a)
 });
 function openDate5(){const b=$('[data-act="date"]');if(b)b.click();else go('resumen').then(()=>$('[data-act="date"]')?.click())}
-if(first)motion.intro();
+if(first&&caja.demo)motion.intro();
 fromUrl('init');
 })();
 

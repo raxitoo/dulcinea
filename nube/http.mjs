@@ -1,6 +1,5 @@
-import {preparar} from './inicial.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
-import {login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
+import {portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {entrar,iniciar,estadoAlta,terminar} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
@@ -21,12 +20,14 @@ function privado(res){
 }
 async function servir(req,tx){
  const url=new URL(req.url)
+ const perfil=url.searchParams.get('perfil')
+ const inicial=()=>['admin','personal'].includes(perfil)?login(false,'','lista',perfil):portada()
  const path=url.pathname.slice(1),post=req.method==='POST'
  if(!post){
   if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
-  if(!path&&!getCookie(req,'caja'))return login()
-  if(!['','datos','salud','carta/datos','activar','preparar-equipo'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
+  if(!path&&!getCookie(req,'caja'))return inicial()
+  if(!['','datos','salud','carta/datos','activar'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
  }
  const sesion=getCookie(req,'caja'),visita=getCookie(req,'visita')
  const ip=req.headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'')||req.headers.get('x-forwarded-for')?.split(',').at(-1).trim()||'local'
@@ -47,9 +48,8 @@ async function servir(req,tx){
   const ahora=hora(),today=ahora.slice(0,10),clock=ahora.slice(11,16)
   if(path==='salud'){
    await q('SELECT id FROM tienda WHERE id=1')
-   return json({ok:true,version:6})
+   return json({ok:true,version:7})
   }
-  if(path==='preparar-equipo')return preparar(q,post,p.paquete)
   if(!post&&path==='activar')return login(true,'',await estadoAlta(q))
   if(post&&path==='confirmar'){
    const r=await terminar(q,p,ip,getCookie(req,'vinculo'))
@@ -67,7 +67,7 @@ async function servir(req,tx){
     fase.headers.set('Set-Cookie',cookie('vinculo',acceso.ticket,300))
     return fase
    }
-   if(acceso.error)return login(path==='activar'||acceso.pendiente,acceso.error,await estadoAlta(q))
+   if(acceso.error)return login(path==='activar'||acceso.pendiente,acceso.error,await estadoAlta(q),p.perfil)
    const res=go('/')
    res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,43200))
    return res
@@ -86,7 +86,7 @@ async function servir(req,tx){
    return res
   }
   const user=await entrar(q,sesion)
-  if(!post&&path==='')return user?panel(user):login()
+  if(!post&&path==='')return user?panel(user):inicial()
   if(!post&&path.startsWith('carta/')||!post&&path.startsWith('foto/'))return archivo(q,path,user,visita&&sha(visita))
   exigir(user,'Vuelve a ingresar.',401)
   if(!post&&path==='datos')return json(await caja(q,user,url.searchParams.get('day'),today))

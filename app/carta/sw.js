@@ -1,5 +1,5 @@
 // La disponibilidad, los precios, los descuentos y el pedido requieren una conexión actual.
-const nameCache='dulcinea-carta-inicio-6';
+const nameCache='dulcinea-carta-inicio-7';
 const files=['./','carta.css','carta.js','app.webmanifest','192.png','Dulcinea.png','bebidas.jpg','licores.jpg','cervezas.jpg','portada.jpg','granizados.jpg','peceras.jpg','simbolo.jpg','/assets/dulce.js','/assets/cristal.css','/assets/dulciclientes.png','/assets/perfil.png','/assets/Nunito-400.ttf','/assets/Nunito-700.ttf'].map(f=>new URL(f,self.location).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(nameCache).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('dulcinea-carta-inicio-')&&k!==nameCache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

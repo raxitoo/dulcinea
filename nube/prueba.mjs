@@ -40,6 +40,12 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  }
  await otro('/datos',null,401)
  assert.equal((await cliente('/salud')).ok,true)
+ const lobby=await jefe('/')
+ assert(lobby.includes('perfil=admin')&&lobby.includes('perfil=personal')&&!lobby.includes('/carta'))
+ const login=await jefe('/?perfil=personal')
+ assert(login.includes('name="email"')&&!login.includes('name="otp"')&&!login.includes('/carta'))
+ assert((await jefe('/?perfil=admin')).includes('name="otp"'))
+ assert((await cliente('/carta/')).includes('data-a="vip"'))
  const alta=await jefe('/activar')
  const factor=alta.match(/name="factor" value="([^"]+)/)[1]
  const otp=new TOTP({secret:Secret.fromBase32(factor)}).generate()
@@ -105,6 +111,33 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert.equal(final.debts[0].amount,10000)
  assert.equal(final.totals[0].amount,total+10000)
  assert.equal(day,hora().slice(0,10))
+ const deuda=final.debts[0]
+ const abono={id:deuda.id,name:deuda.name,oldname:deuda.name,amount:deuda.amount,oldamount:deuda.amount,oldpaid:0,paid:3500}
+ await jefe('/account',abono)
+ assert.equal((await jefe('/datos')).debts[0].paid,3500)
+ await jefe('/account',{...abono,oldpaid:3500,paid:deuda.amount})
+ assert.equal((await jefe('/datos')).debts.filter(x=>x.paid<x.amount).length,0)
+ assert.equal((await jefe('/datos')).totals[0].amount,total+10000)
+ const prod={name:'Prueba de producto',price:1200,cost:0,ref:0,pack:1,stock:5,free:0,category:'Bebidas'}
+ await cajero('/product',prod,403)
+ await jefe('/product',prod)
+ assert((await cliente('/carta/datos')).products.some(x=>x.name===prod.name&&x.available))
+ const telefono='3000000000'
+ await cajero('/fiel',{telefono},403)
+ await jefe('/fiel',{telefono:'faltan cifras'},400)
+ await jefe('/fiel',{telefono})
+ await jefe('/fiel',{telefono:'+57 300 000 0000'},400)
+ const [fiel]=(await jefe('/datos')).fieles
+ assert.equal(fiel.telefono,'57'+telefono)
+ assert(!('fieles' in await cajero('/datos')))
+ assert(!('fieles' in await cliente('/carta/datos')))
+ await jefe('/quitarFiel',fiel)
+ assert.equal((await jefe('/datos')).fieles.length,0)
+ await jefe('/shopSettings',{vip:'inválido'},400)
+ await jefe('/shopSettings',{vip:telefono})
+ assert.equal((await cliente('/carta/datos')).shop.vip,'57'+telefono)
+ await jefe('/shopSettings',{vip:''})
+ assert.equal((await cliente('/carta/datos')).shop.vip,'')
  await jefe('/team',{nick:'luz',disable:1})
  await cajero('/datos',null,401)
  await jefe('/logout',{})

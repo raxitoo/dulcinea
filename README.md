@@ -1,6 +1,6 @@
 # Dulcinea
 
-**[Instaladores y firma en Windows](INSTALACION.md)** · **[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulcinea.amplify.app/carta/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
+**[Instaladores y firma en Windows](INSTALACION.md)** · **[Abrir la guía de AWS Amplify](AMPLIFY.md)** · [Caja](https://dulcinea.amplify.app/) · [Carta](https://dulciclientes.aglowwalnut32.chatgpt.site/) · [Estado del servidor](https://dulcinea.amplify.app/salud)
 
 Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La versión web de producción usa Next.js y PostgreSQL administrado en Amplify Gen 3. El equipo y sus clientes usan la misma base en móvil y escritorio. La carpeta de Python ofrece una instalación local independiente con SQLite.
 
@@ -12,9 +12,15 @@ Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La ver
 
 Los importes están en pesos colombianos. El calendario usa UTC−5. Una venta se contabiliza al confirmar la entrega. Los medios de pago y los QR registran la forma de cobro. El operador verifica el ingreso con su proveedor. La tarjeta es una vista de la caja.
 
+## Accesos separados
+
+La portada de Dulcinea ofrece Administración y Personal. Mientras la sesión sea válida abre el panel asignado. En Wallet, administración puede registrar celulares con permiso del titular y consultar los fiados pagados en el historial. Desde el perfil se configura el teléfono público para solicitudes VIP.
+
+La carta tiene su propia dirección HTTPS en ChatGPT Sites. El intermediario de `carta-publica/index.mjs` solo sirve los recursos y operaciones de la carta de AWS. La base y la lógica de negocio siguen en Amplify. El intermediario reenvía los pedidos y la cookie de visitante, sin acceso a la sesión de caja. Al actualizar rutas o recursos de la carta revisa su lista de permisos y publica el intermediario por separado si cambia. Para usar solo AWS se mantiene el acceso directo a [la ruta pública en Amplify](https://dulcinea.amplify.app/carta/).
+
 ## Producción en Amplify Gen 3
 
-La configuración principal es `amplify.jsonc`. Consulta la [guía de activación](AMPLIFY.md) para conectar GitHub, comprobar el servidor, crear la cuenta inicial y abrir la carta. El dominio predeterminado de esta distribución es `dulcinea.amplify.app`. Los informes y gastos están en Wallet. El botón circular de Dulce se puede mover.
+La configuración principal es `amplify.jsonc`. Consulta la [guía de activación](AMPLIFY.md) para conectar GitHub, comprobar el servidor, vincular el autenticador y abrir la carta. El dominio predeterminado de esta distribución es `dulcinea.amplify.app`. Los informes y gastos están en Wallet. El botón circular de Dulce se puede mover.
 
 Para probar el servidor sin usar datos de producción, ejecuta estos comandos desde la raíz con Node.js 22.12 o posterior. La prueba crea una base PostgreSQL efímera con PGlite. No necesita permisos de AWS.
 

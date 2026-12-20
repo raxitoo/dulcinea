@@ -4,6 +4,7 @@ export const html=(s,status=200)=>new Response(s,{status,headers:{'Content-Type'
 export function panel(user){
  return html(plantillas.equipo.replace('<!--session-->',`<input type="hidden" name="csrf" value="${user.csrf}">`))
 }
+export const portada=()=>html(plantillas.entrada)
 export const menu=()=>html(plantillas.carta)
 export function marco(interior,status=200){
  return html(`<!doctype html><html lang="es-CO"><head><meta charset="UTF-8">
@@ -15,7 +16,7 @@ export function marco(interior,status=200){
  <script src="/assets/movimiento.js" defer></script><script src="/assets/acceso.js" defer></script>
  </head><body class="auth"><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
  ${interior}
- <a class="irCarta" href="/carta/">Abrir la carta</a></section></main></body></html>`,status)
+</section></main></body></html>`,status)
 }
 export const noDisponible=()=>marco('<h1>Caja en pausa</h1><p>La caja no logró conectarse a la base de datos. Revisa el estado de producción en Amplify y vuelve a intentarlo.</p><a href="/">Reintentar</a>',503)
 const correo='<label>Correo electrónico<input type="email" name="email" required autocomplete="username" autocapitalize="none"></label>'
@@ -45,18 +46,21 @@ export function confirmar({admin,extra,error}){
  <button type="submit" class="primary">Guardar y entrar</button></form>
  <a href="/">Volver a la caja</a>`)
 }
-export async function login(alta=false,alerta='',estado='nueva'){
+export async function login(alta=false,alerta='',estado='nueva',tipo='admin'){
  if(alta&&estado==='pendiente')return vincular(alerta)
  if(alta&&estado==='lista')return marco('<h1>Caja activada</h1><p>Utiliza tu cuenta y el código de tu autenticador para entrar.</p><a href="/">Iniciar sesión</a>')
+ const personal=tipo==='personal'&&!alta
  const extra=alta?await verificador():null
- return marco(`<h1>${alta?'Activa tu caja':'Entra a tu caja'}</h1>
- <p class="muted">${alta?'Necesitas el código de activación de la base de datos del negocio. Solo se usa una vez.':'Usa tu cuenta del equipo.'}</p>
+ return marco(`<h1>${alta?'Activa tu caja':personal?'Dulcipersonal':'Adminea'}</h1>
+ <p class="muted">${alta?'Necesitas el código de activación de la base de datos del negocio. Solo se usa una vez.':personal?'Usa el usuario completo de tu turno.':'Entra con tu correo y tu autenticador.'}</p>
  ${alerta?`<p role="alert" class="warning">${alerta}</p>`:''}
  <form method="post" action="${alta?'/activar':'/login'}">
  ${alta?'<label>Código de activación<input name="codigo" type="password" required autocomplete="off"></label>':''}
+ <input type="hidden" name="perfil" value="${personal?'personal':'admin'}">
  ${correo}${clave(alta?'Nueva contraseña':'Contraseña',alta)}
  ${alta?'<p>Escanea el QR antes de continuar. Si recargas la página, escanea el nuevo QR.</p>'+qr(extra)+'<input type="hidden" name="factor" value="'+extra.semilla+'">':''}
- <label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" name="otp" maxlength="6" pattern="[0-9]{6}" ${alta?'required':'placeholder="Solo para Adminea"'}></label>
+ ${personal?'':codigo}
  <button type="submit" class="primary">${alta?'Activar Adminea':'Ingresar'}</button></form>
- ${alta?'':'<a href="/activar" class="activar">Vincular Google Authenticator</a>'}`)
+ ${alta||personal?'':'<a href="/activar" class="activar">Vincular Google Authenticator</a>'}
+ <a href="/" class="irCarta">Cambiar perfil</a>`)
 }

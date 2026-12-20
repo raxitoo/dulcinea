@@ -4,10 +4,10 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 
 | Enlace | Uso |
 | --- | --- |
-| [Caja](https://dulcinea.amplify.app/) | El correo de la sesión determina si aparece Adminea o Dulcipersonal. |
-| [Carta](https://dulcinea.amplify.app/carta/) | Enlace que puedes compartir con tus clientes. |
+| [Caja](https://dulcinea.amplify.app/) | Selecciona tu perfil. La sesión autorizada abre Adminea o Dulcipersonal. |
+| [Carta](https://dulciclientes.aglowwalnut32.chatgpt.site/) | Enlace que puedes compartir con tus clientes. |
 | [Estado](https://dulcinea.amplify.app/salud) | Comprueba que el servidor pueda leer la tabla de configuración. |
-| [Activación inicial](https://dulcinea.amplify.app/activar) | Requiere un código aleatorio de un solo uso que está dentro de la base. |
+| [Activación inicial](https://dulcinea.amplify.app/activar) | Vincula el teléfono de administración una sola vez. |
 
 ## 1. Confirmar origen y despliegue
 
@@ -15,28 +15,25 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 2. En **Settings**, revisa la conexión de Git con **raxitoo/dulcinea**, rama **main**, y la carpeta raíz del repositorio. En **Deployments** abre el entorno **production**. El último despliegue debe corresponder al commit de Git que contiene la nueva versión. Un despliegue anterior con origen *Zip upload* puede seguir figurando como activo mientras el nuevo se compila.
 3. Si no aparece el commit, confirma que la integración de GitHub tenga acceso al repositorio y que la rama de producción sea **main**. Inicia un nuevo despliegue desde Git en la consola. Si prefieres la CLI de Gen 3 y ya tienes el proyecto conectado, desde un clon actualizado puedes ejecutar `aws amplifygen3 deploy --app dulcinea --env production` con el perfil y la región correctos. Es una publicación de producción y puede consumir créditos. No subas los instaladores como si fueran la web.
 4. `amplify.jsonc` define la instalación con `npm ci` y la compilación con el adaptador de Next.js. La salida es `.amplify`. El directorio `migrations` instala las tablas privadas del negocio en la base del entorno. Amplify gestiona el certificado HTTPS de la dirección que asignó.
-5. Abre **Estado**. El resultado esperado es `{"ok":true,"version":6}`. Compruébalo también desde el teléfono con datos móviles. Si falla, resuélvelo antes de registrar ventas.
+5. Abre **Estado**. El resultado esperado es `{"ok":true,"version":7}`. Compruébalo también desde el teléfono con datos móviles. Si falla, resuélvelo antes de registrar ventas.
 
-## 2. Activar el negocio una sola vez
+## 2. Vincular el teléfono de administración
 
-1. En la misma aplicación abre **SQL Editor**. Selecciona la base de **production** y ejecuta solo esta consulta de lectura.
-
-```sql
-SELECT codigo FROM dulcinea.alta;
-```
-
-2. Copia el resultado en privado. No lo publiques en issues, capturas o mensajes. Si la consulta devuelve cero filas, el código ya se consumió. Ingresa por la caja. No vuelvas a crear tablas.
-3. Abre **Activación inicial** en el dominio del negocio. Pega el código, indica el correo de administración y elige una contraseña única de al menos 12 caracteres. Escanea el QR con tu autenticador y escribe el código de 6 dígitos. Si estás en el mismo dispositivo, usa **Clave para copiar** dentro del autenticador. Guarda una copia segura del factor. Si recargas el formulario se genera otro QR.
-4. Pulsa **Activar Adminea**. El servidor consume el código y abre tu sesión. A partir de ahí, entra por **Caja** con tu correo, contraseña y código del autenticador. Cada código sirve una sola vez. El correo funciona como identificador dentro de la app, sin envío de mensajes ni buzón de correo.
-5. Desde la foto de la pantera, abre **Personal**. Crea un acceso por empleado con un nick distinto y una clave única. Por ejemplo, el nick `luz` produce `luznea@dulcineadnd.co`. Para retirar un acceso, desactívalo. El servidor revoca sus sesiones. El rol ve ventas, fiados y pedidos. La información financiera consolidada queda restringida a administración.
+1. Para este negocio, las cuentas ya existen. Abre **Activación inicial** con el correo, la contraseña y el código de administración que elegiste. Pulsa **Mostrar mi QR** y agrega la cuenta en Google Authenticator. Si usas el mismo dispositivo, abre **Clave para copiar** e introduce la clave en la opción basada en tiempo.
+2. Guarda la clave en un lugar privado. Ingresa los seis dígitos y toca **Activar Adminea** antes de cinco minutos. Si se vence el formulario, vuelve al enlace de activación. El código de administración se consume al confirmar la vinculación.
+3. A partir de entonces entra en **Caja** y elige Administración o Personal. La sesión verificada abre directamente el panel durante 12 horas. Cierra sesión en los equipos compartidos. Los códigos de seis dígitos son de un solo uso.
+4. Los identificadores del equipo funcionan dentro de la app. En el primer ingreso cada empleado debe definir una contraseña nueva. En **Personal**, desde la pantera, puedes desactivar accesos o restablecer claves. Asigna una clave distinta a cada empleado antes de entregarle el acceso. El personal registra ventas, fiados y pedidos.
+5. Solo en otra implementación con una base recién creada y vacía se usa la consulta de lectura `SELECT codigo FROM dulcinea.alta;` del editor SQL para crear al primer administrador por **Activación inicial**. Nunca publiques el resultado.
 
 ## 3. Preparar la apertura
 
+- En **Inventario**, pulsa **Agregar producto**. Elige una sección de la carta, indica precio y existencias, o venta bajo pedido. Oculto conserva la referencia solo en caja.
+- En **Dulciclientes · VIP y carta** escribe el WhatsApp del negocio. El número será público. El botón VIP prepara una solicitud de reserva con hora de Colombia para que el cliente la envíe. La reserva depende de la confirmación de la barra.
 - **Inventario** incluye las 36 referencias de la carta. Los productos físicos empiezan en cero, los costos en cero y los preparados se manejan bajo pedido. Haz el conteo real, revisa los precios y carga costos y fotos antes de abrir. Los movimientos de las demos y las instalaciones locales no se importan. Si ya tienes una caja activa en otro servidor, conserva un respaldo y prepara una migración privada antes del cambio.
 - **Perfil**, **QR de cobro** acepta las imágenes oficiales de Nequi y Bre-B. Verifica destinatario, importe y recepción en la cuenta de cobro. Los registros de tarjeta, efectivo, PayPal, Nequi y Bre-B describen el pago confirmado por el operador. No se procesan tarjetas ni se consulta al banco.
 - **Perfil**, **Dulciclientes** permite activar los pedidos y, por separado, la ruleta. Empiezan en pausa. Los premios son 5 %, 10 % o 15 % del precio base de los granizados. El límite se guarda por cookie del navegador y día de Colombia. Una ventana privada o borrar cookies puede permitir otro giro. Verifica el cumplimiento de las condiciones de tu promoción.
 - **Inicio**, **Pedidos** muestra las órdenes de la carta. La venta y el descuento de inventario se registran al confirmar la entrega. Revisa existencia, pago y edad cuando corresponda. Si cancelas antes de entregar no se crea una venta.
-- **Wallet** contiene Fiados, Informes y Gastos. Una venta fiada se registra como venta y saldo pendiente. No sumes de nuevo el abono como ingreso de ventas. DULCICARD es una visualización del balance.
+- **Wallet** contiene Fiados, Clientes fieles, Informes y Gastos. En un fiado, pulsa **Saldar fiado** y **Actualizar saldo** para moverlo de pendientes al historial de pagos. En Clientes fieles registra solo el número, con permiso de la persona. Una venta fiada se registra como venta y saldo pendiente. No sumes de nuevo el abono como ingreso de ventas. DULCICARD es una visualización del balance.
 - El botón circular de Dulce se mueve al arrastrarlo. Interpreta consultas frecuentes con el clasificador local y usa los datos permitidos por el rol. En Amplify no requiere una clave de IA.
 
 ## 4. Comprobar y mantener

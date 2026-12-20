@@ -106,19 +106,20 @@ def day(value):
 def field(label,key,value="",kind="text",attrs=""):
     return f'<label>{label}<input type="{kind}" name="{key}" value="{esc(value)}" {attrs}></label>'
 def hidden(k,v): return f'<input type=hidden name="{k}" value="{esc(v)}">'
-def login(message=''):
+def login(message='',perfil='admin'):
+    segundo='' if perfil=='personal' else '<label>Código del autenticador<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="Solo para administración"></label>'
     warning = f'<p role="alert" class="warning">{esc(message)}</p>' if message else ''
     return layout("Ingresar", f"""
     <section class="login">
       <img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
-      <h1>Entra a Dulcinea</h1>
+      <h1>{'Dulcipersonal' if perfil=='personal' else 'Adminea'}</h1>
               <p class="muted">Accede a tu caja con la cuenta del negocio.</p>
 
       {warning}
       <form method="post" action="/login">
         {field("Correo electrónico","email",kind="email",attrs="required autocomplete=username autocapitalize=none")}
         <label>Contraseña<span class="pwd"><input id="password" name="password" type="password" required autocomplete="current-password"><button type="button" aria-pressed="false" id="show">Mostrar</button></span></label>
-        <label>Código del autenticador<input name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{{6}}" placeholder="Solo para administración"></label>
+        {segundo}
         <button class="primary" type="submit">Ingresar</button>
       </form>
     </section>""")
@@ -152,7 +153,7 @@ def snapshot(c,user,selected):
     return result
 
 ASSETS={
-    'dulce.js':'text/javascript; charset=utf-8','cristal.css':'text/css; charset=utf-8',
+    'ondas.js':'text/javascript; charset=utf-8','entrada.css':'text/css; charset=utf-8','dulce.js':'text/javascript; charset=utf-8','cristal.css':'text/css; charset=utf-8',
     '11.png':'image/png','logo.png':'image/png','monograma.png':'image/png','carga.gif':'image/gif','app.css':'text/css; charset=utf-8',
     'movimiento.js':'text/javascript; charset=utf-8','acceso.js':'text/javascript; charset=utf-8','app.js':'text/javascript; charset=utf-8',
     'model.js':'text/javascript; charset=utf-8','conexion.js':'text/javascript; charset=utf-8',
@@ -309,7 +310,9 @@ def app(env,start):
                 if path not in ('','admin','datos'): return error("Página desconocida","404 Not Found")
                 if not user:
                     if api: return error("La sesión venció. Vuelve a ingresar.","401 Unauthorized")
-                    return send(login())
+                    perfil=parse_qs(env.get('QUERY_STRING','')).get('perfil',[''])[0]
+                    if perfil in ('admin','personal'): return send(login('',perfil))
+                    return send((BASE/'assets'/'entrada.html').read_text(encoding='utf-8'))
                 selected=day(parse_qs(env.get('QUERY_STRING','')).get('day',[today().isoformat()])[0])
                 if path=='datos':
                     c.execute("BEGIN")

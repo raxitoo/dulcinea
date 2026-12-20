@@ -15,7 +15,7 @@ CATEGORIES=('Cervezas','Licores','Bebidas','Granizados','Peceras','Adicionales',
 EXPENSES=('Personal','Arriendo','Servicios','Insumos','Transporte','Otros')
 PAYMENTS=('Efectivo','Tarjeta','Nequi','Llave Bre-B','PayPal')
 METHODS={'nequi':'Nequi','breb':'Llave Bre-B'}
-OPERATIONS=('expense','voidExpense','paycode','shopSettings','manageOrder')
+OPERATIONS=('fiel','quitarFiel','expense','voidExpense','paycode','shopSettings','manageOrder')
 class Error(ValueError): pass
 
 def setup(c):
@@ -23,6 +23,7 @@ def setup(c):
     for sql in [
         """CREATE TABLE IF NOT EXISTS expenses(id INTEGER PRIMARY KEY,day TEXT NOT NULL,category TEXT NOT NULL,
         label TEXT NOT NULL,amount INTEGER NOT NULL CHECK(amount>0),actor TEXT NOT NULL,request TEXT UNIQUE,void INTEGER DEFAULT 0)""",
+        "CREATE TABLE IF NOT EXISTS fieles(id INTEGER PRIMARY KEY,telefono TEXT UNIQUE,desde TEXT)",
         "CREATE INDEX IF NOT EXISTS expenses_day ON expenses(day)",
         "CREATE TABLE IF NOT EXISTS paycodes(kind TEXT PRIMARY KEY, version TEXT NOT NULL, body BLOB NOT NULL)",
         """CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,day TEXT,clock TEXT,guest TEXT,alias TEXT,
@@ -68,8 +69,8 @@ def migrate_menu(c):
                VALUES(:name,0,:price,:pack,:cost,:ref,:free,:photo,:category)""",p)
 
 def flags(c):
-    opts=dict(c.execute("SELECT k,v FROM config WHERE k IN ('carta_activa','ruleta_activa')"))
-    return dict(active=opts['carta_activa']=='1',wheel=opts['ruleta_activa']=='1')
+    opts=dict(c.execute("SELECT k,v FROM config WHERE k IN ('carta_activa','ruleta_activa','vip')"))
+    return dict(vip=opts.get('vip',''),active=opts['carta_activa']=='1',wheel=opts['ruleta_activa']=='1')
 
 def codes(c):
     return {r['kind']:'/carta/qr/'+r['kind']+'/'+r['version'] for r in c.execute('SELECT kind,version FROM paycodes')}
@@ -88,6 +89,7 @@ def extend(c,res):
     query="SELECT * FROM orders WHERE status IN ('Recibido','Preparando') ORDER BY id"
     res['orders']=[order_info(r) for r in c.execute(query)]
     if not admin: return
+    res['fieles']=[dict(r) for r in c.execute('SELECT id,telefono,desde FROM fieles ORDER BY id DESC')]
     rs=c.execute("SELECT * FROM orders WHERE day=? AND status IN ('Entregado','Cancelado') ORDER BY id DESC LIMIT 100",(res['day'],))
     res['orders'] += [order_info(r) for r in rs]
     dt=date.fromisoformat(res['day'])
@@ -136,6 +138,15 @@ def qrimage(image):
     except (OSError,ValueError,TypeError,RuntimeError,Image.DecompressionBombError):
         raise Error('Se requiere un único QR legible. Usa la imagen oficial y conserva el margen claro.')
 
+def celular(v):
+    import re
+    raw=v.strip()
+    if not re.fullmatch(r'\+?[\d\s().-]{8,30}',raw): raise Error('Revisa el teléfono.')
+    num=re.sub(r'\D','',raw)
+    if not raw.startswith('+') and re.fullmatch(r'3\d{9}',num): num='57'+num
+    if not re.fullmatch('[1-9][0-9]{7,14}',num) or (num.startswith('57') and len(num)!=12): raise Error('Número inválido.')
+    return num
+
 def update(c,path,p,email,today,first):
     if path=='expense':
         if p.get('category') not in EXPENSES: raise Error('Revisa el tipo de gasto.')
@@ -154,7 +165,12 @@ def update(c,path,p,email,today,first):
         else:
             body=qrimage(p.get('image',''))
             c.execute("INSERT OR REPLACE INTO paycodes VALUES(?,?,?)",(kind,secrets.token_hex(12),body))
+    elif path=='fiel':
+        if not c.execute('INSERT OR IGNORE INTO fieles(telefono,desde) VALUES(?,?)',(celular(p.get('telefono','')),today)).rowcount: raise Error('Este número ya está registrado.')
+    elif path=='quitarFiel':
+        if not c.execute('DELETE FROM fieles WHERE id=? AND telefono=?',(positive(p.get('id')),celular(p.get('telefono','')))).rowcount: raise Error('Actualiza la lista de clientes.')
     elif path=='shopSettings':
+        if 'vip' in p: c.execute("INSERT OR REPLACE INTO config(k,v) VALUES('vip',?)",(celular(p['vip']) if p['vip'].strip() else '',))
         for key,f in [('carta_activa','active'),('ruleta_activa','wheel')]:
             c.execute('UPDATE config SET v=? WHERE k=?',('1' if p.get(f)=='1' else '0',key))
     elif path=='manageOrder':
