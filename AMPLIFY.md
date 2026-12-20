@@ -60,3 +60,17 @@ Los créditos son limitados. Activa avisos de gasto y revisa el consumo, la fech
 - [Despliegues y migraciones](https://docs.aws.amazon.com/amplify/latest/userguide/deploy-your-app-deployments.html)
 - [Conexión al PostgreSQL administrado](https://docs.aws.amazon.com/amplify/latest/userguide/backend-database-connect.html)
 - [Tablas y migraciones](https://docs.aws.amazon.com/amplify/latest/userguide/backend-data.html)
+
+## Dulcinea Radio
+
+En la [carta pública](https://dulciclientes.amplify.app/) toca el monograma de entrada. La burbuja musical aparece frente al asistente y abre la radio sobre tu pedido. Cierra el panel con la equis para seguir en la carta o pausa la canción antes de cerrarlo. La lista se puede filtrar por título y artista. El modo aleatorio se inicia en cada entrada y la repetición se aplica al tema elegido.
+
+El audio proviene del reproductor oficial incrustado de Spotify. La lista pertenece a Dulciclientes y no se guarda en ninguna cuenta de Spotify. El navegador o el reproductor pueden pedir otro toque en reproducir o limitar el audio a una muestra. Si no hay audio, abre la canción con el enlace Spotify. El pedido funciona independientemente de la música.
+
+Para habilitar los beneficios, entra en **Adminea**, abre **Pedidos** y pulsa **Dulciclientes**. Activa la recepción de pedidos y las promociones de Dulcinea Radio. Revisa los quince beneficios en `app/carta/beneficios.js` antes de activarlos. Los clientes pueden consultar los premios desde las portadas o desde el regalo sin tener que escuchar, compartir ni seguir un tema. Cada premio tiene un cupo diario para todo el local. Cada visitante puede canjear uno al día según su cookie. Un cambio de navegador puede cambiar el identificador. Se confirma al enviar el pedido y se libera al cancelar. No se acumula con la ruleta y nunca se descuentan los adicionales. El equipo debe verificar el total antes de preparar y entregar.
+
+Los metadatos de los 80 temas están en `app/carta/seleccion.json`. Cada valor `promo` enlaza una sola ficha. Después de editar la interfaz pública o la lista, ejecuta `node carta-publica/preparar.mjs` desde la raíz y confirma los cambios generados junto con la fuente. Esta copia incluye solo recursos de clientes. La aplicación no guarda audio. Los datos de caja, los pedidos y los QR se consultan siempre en el servicio de administración. Si falla una consulta, hay un reintento y se espacian las comprobaciones. Las operaciones de escritura nunca se repiten automáticamente.
+
+La animación vertical evita el lienzo de escritorio. Las secuencias dibujadas por la aplicación buscan un máximo de 60 imágenes por segundo y se ajustan a las oportunidades de dibujo del navegador. El ahorro de datos, un equipo de capacidad reducida o la preferencia de reducir movimiento limitan los efectos.
+
+Para el mantenimiento del acceso, una huella privada nueva en `DUL_REVINCULAR` prepara una única renovación al verificar el estado del servidor. Retira la variable tras la operación. El enlace requiere el correo, la contraseña vigente y el código privado. Nunca los subas al repositorio. Se cierran las sesiones y se descartan confirmaciones anteriores. Comprueba el QR antes de retomar la caja.

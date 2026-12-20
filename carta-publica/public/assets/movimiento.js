@@ -109,7 +109,8 @@ else window.motion=(()=>{
   function intro(replay=false){
     if((reduced.matches&&!replay)||document.querySelector('.intro'))return;
     const info=window.ondasDulcinea;
-    if(info&&(info.movil.matches||info.ligero)&&!replay)return vertical();
+    if(!info?.reloj)return;
+    if((info.movil.matches||info.ligero)&&!replay)return vertical();
     const portada=document.body.classList.contains('portada');
     const node=document.createElement('div'), screen=document.createElement('canvas');
     node.className='intro';
@@ -126,12 +127,11 @@ else window.motion=(()=>{
     document.body.classList.add('introducing');
     app.setAttribute('inert','');
     document.body.append(node);
-    let finished=false,ola,delay;
-    const reloj=info.reloj(frame);
+    let finished=false,ola,delay,reloj;
     function finish(){
       if(finished)return;
       finished=true;
-      reloj.cancelar();
+      reloj?.cancelar();
       window.removeEventListener('orientationchange',finish);
       document.removeEventListener('visibilitychange',oculta);
       clearTimeout(delay);
@@ -209,7 +209,7 @@ else window.motion=(()=>{
         if(t<(portada?2.89:2.55))reloj.pedir();
         else finish();
       }
-      reloj.pedir();
+      reloj=info.reloj(frame);reloj.pedir();
     }).catch(finish);
   }
   // Los ocho dibujos del GIF se alternan cada 120 ms. Se conserva el archivo de
@@ -261,7 +261,7 @@ else window.motion=(()=>{
     }
   }
   function start(){
-    if(window.ondasDulcinea&&(window.ondasDulcinea.movil.matches||window.ondasDulcinea.ligero))return;
+    if(!window.ondasDulcinea?.reloj||window.ondasDulcinea.movil.matches||window.ondasDulcinea.ligero)return;
     const img=document.querySelector('.runner img');
     if(!img||reduced.matches||!img.complete||!img.naturalHeight)return;
     if(relojCarga)relojCarga.cancelar();
