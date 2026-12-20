@@ -12,7 +12,7 @@ export default { async fetch(request){
  if(!datos&&path!=='/carta/'&&!assets.test(path)&&!menu.test(path)&&!media.test(path))return problema(404,'Sección no disponible.')
  if(escritura?request.method!=='POST':!['GET','HEAD'].includes(request.method))return problema(405,'Método no válido.')
  if(datos&&request.headers.get('x-carta')!=='1')return problema(403,'Abre la carta de nuevo.')
- const h=new Headers()
+ const h=new Headers({'User-Agent':'Dulciclientes/7.0 (+https://dulcinea.amplify.app/carta/)'})
  if(datos)h.set('X-Carta','1')
  let body
  if(escritura){

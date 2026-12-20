@@ -42,6 +42,8 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert.equal((await cliente('/salud')).ok,true)
  const lobby=await jefe('/')
  assert(lobby.includes('perfil=admin')&&lobby.includes('perfil=personal')&&!lobby.includes('/carta'))
+ assert(lobby.includes('class="capitan"')&&lobby.includes('class="garfio"'))
+ assert(lobby.includes('aria-label="Administración"')&&lobby.includes('aria-label="Personal"')&&!/>(Administración|Personal)<\/a>/.test(lobby))
  const login=await jefe('/?perfil=personal')
  assert(login.includes('name="email"')&&!login.includes('name="otp"')&&!login.includes('/carta'))
  assert((await jefe('/?perfil=admin')).includes('name="otp"'))
