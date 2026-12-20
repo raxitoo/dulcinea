@@ -1,6 +1,7 @@
+import {preparar} from './inicial.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
-import {login,panel,menu,noDisponible} from './pantallas.mjs'
-import {entrar,iniciar} from './acceso.mjs'
+import {login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
+import {entrar,iniciar,estadoAlta,terminar} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
@@ -24,9 +25,8 @@ async function servir(req,tx){
  if(!post){
   if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
-  if(path==='activar')return login(true)
   if(!path&&!getCookie(req,'caja'))return login()
-  if(!['','datos','salud','carta/datos'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
+  if(!['','datos','salud','carta/datos','activar','preparar-equipo'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
  }
  const sesion=getCookie(req,'caja'),visita=getCookie(req,'visita')
  const ip=req.headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'')||req.headers.get('x-forwarded-for')?.split(',').at(-1).trim()||'local'
@@ -49,9 +49,25 @@ async function servir(req,tx){
    await q('SELECT id FROM tienda WHERE id=1')
    return json({ok:true,version:6})
   }
+  if(path==='preparar-equipo')return preparar(q,post,p.paquete)
+  if(!post&&path==='activar')return login(true,'',await estadoAlta(q))
+  if(post&&path==='confirmar'){
+   const r=await terminar(q,p,ip,getCookie(req,'vinculo'))
+   if(r.caducado)return login(false,'El enlace venció. Vuelve a empezar.')
+   if(!r.cookie)return confirmar(r)
+   const res=go('/')
+   res.headers.append('Set-Cookie',cookie('vinculo','',0))
+   res.headers.append('Set-Cookie',cookie('caja',r.cookie,43200))
+   return res
+  }
   if(post&&(path==='login'||path==='activar')){
    const acceso=await iniciar(q,p,ip,path==='activar')
-   if(acceso.error)return login(path==='activar',acceso.error)
+   if(acceso.ticket){
+    const fase=confirmar(acceso)
+    fase.headers.set('Set-Cookie',cookie('vinculo',acceso.ticket,300))
+    return fase
+   }
+   if(acceso.error)return login(path==='activar'||acceso.pendiente,acceso.error,await estadoAlta(q))
    const res=go('/')
    res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,43200))
    return res
@@ -91,7 +107,7 @@ export async function atenderHTTP(req,tx=transaccion){
   if(e instanceof Aviso)return privado(json({error:e.message},e.status))
   if(e.code==='23505')return privado(json({error:'Ese registro ya existe. Actualiza la pantalla.'},409))
   console.error('Dulcinea · conexión',e.code||e.name)
-  if(['/','/login','/activar'].includes(new URL(req.url).pathname))return privado(noDisponible())
+  if(['/','/login','/activar','/confirmar'].includes(new URL(req.url).pathname))return privado(noDisponible())
   return privado(json({error:'Verifica la base de datos del servidor y vuelve a intentarlo.'},503))
  }
 }

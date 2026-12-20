@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PGlite} from '@electric-sql/pglite'
-import {readFile} from 'node:fs/promises'
+import {readFile,readdir} from 'node:fs/promises'
 import {randomUUID} from 'node:crypto'
 import {TOTP,Secret} from 'otpauth'
 import QRCode from 'qrcode'
@@ -11,7 +11,7 @@ import {hora} from './base.mjs'
 test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wallet',async t=>{
  const db=new PGlite()
  t.after(()=>db.close())
- await db.exec(await readFile('migrations/20261219000001_dulcinea.sql','utf8'))
+ for(const f of (await readdir('migrations')).filter(f=>f.endsWith('.sql')).sort())await db.exec(await readFile('migrations/'+f,'utf8'))
  const tx=fn=>db.transaction(fn)
  const url='https://dulcinea.amplify.app'
  const usuario=()=>{
@@ -109,4 +109,76 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  await cajero('/datos',null,401)
  await jefe('/logout',{})
  await jefe('/datos',null,401)
+})
+
+test('Enlace de administración y siete usuarios con contraseña de primer uso',async t=>{
+ const db=new PGlite()
+ t.after(()=>db.close())
+ for(const f of (await readdir('migrations')).filter(f=>f.endsWith('.sql')).sort())await db.exec(await readFile('migrations/'+f,'utf8'))
+ const url='https://dulcinea.amplify.app'
+ const cuenta=(i)=>'nea'+i+'@example.org'
+ const {randomBytes,scryptSync}=await import('node:crypto')
+ function aplicar(v){
+  const s=randomBytes(32).toString('hex')
+  return s+':'+scryptSync(v,s,64,{N:32768,r:8,p:1,maxmem:64*1024*1024}).toString('hex')
+ }
+ const admin='propietario@example.org', password=randomUUID(),codigo=randomUUID(),base=randomUUID()
+ const secreto=new Secret({size:20})
+ const otp=new TOTP({secret:secreto})
+ await db.query('DELETE FROM dulcinea.alta')
+ await db.query('UPDATE dulcinea.tienda SET dominio_personal=$1',['example.org'])
+ await db.query('INSERT INTO dulcinea.usuarios(email,clave,admin,vinculacion,factor) VALUES($1,$2,true,$3,$4)',[admin,aplicar(password),aplicar(codigo),secreto.base32])
+ for(let i=1;i<=7;i++)await db.query('INSERT INTO dulcinea.usuarios(email,clave,admin,cambio) VALUES($1,$2,false,true)',[cuenta(i),aplicar(base)])
+ function sesion(){
+  const jar={}
+  return async(path,form,estado=200)=>{
+   const req=new Request(url+path,{method:form?'POST':'GET',headers:{origin:url,cookie:Object.values(jar).join('; ')},body:form?new URLSearchParams(form):undefined})
+   const res=await atenderHTTP(req,fn=>db.transaction(fn))
+   for(const h of res.headers.getSetCookie()){
+    const par=h.split(';')[0]
+    jar[par.split('=')[0]]=par
+   }
+   assert.equal(res.status,estado,path+' · '+res.status)
+   return res.headers.get('content-type')?.includes('json')?res.json():res.text()
+  }
+ }
+ const jefe=sesion(),personal=sesion()
+ const datos={email:admin,password,codigo}
+ assert(!(await jefe('/activar')).includes('data:image'))
+ assert(!(await jefe('/activar',{...datos,codigo:randomUUID()})).includes('data:image'))
+ assert(!(await jefe('/activar',{...datos,password:randomUUID()})).includes('data:image'))
+ assert(!(await personal('/login',{email:cuenta(1),password:base})).includes('name="nueva"'))
+ await personal('/datos',null,401)
+ assert((await jefe('/activar',datos)).includes(secreto.base32))
+ await jefe('/datos',null,401)
+ assert((await jefe('/confirmar',{otp:'falso'})).includes('código nuevo'))
+ const anterior=otp.generate()
+ await jefe('/confirmar',{otp:anterior},303)
+ assert(!(await jefe('/activar',datos)).includes(secreto.base32))
+ const otro=sesion()
+ await otro('/login',{email:admin,password,otp:anterior})
+ await otro('/datos',null,401)
+ assert.equal((await db.query('SELECT vinculacion FROM dulcinea.usuarios WHERE admin')).rows[0].vinculacion,null)
+ const d=await jefe('/datos')
+ assert(d.admin&&d.directo&&d.domain==='example.org'&&d.team.length===7)
+ const csrf=(await jefe('/')).match(/name="csrf" value="([^"]+)/)[1]
+ for(let i=1;i<=7;i++){
+  const empleado=sesion(), email=cuenta(i),nueva=randomUUID()
+  assert((await empleado('/login',{email,password:base})).includes('name="nueva"'))
+  await empleado('/datos',null,401)
+  if(i===1)assert((await empleado('/confirmar',{nueva:base,repetir:base})).includes('diferente'))
+  await empleado('/confirmar',{nueva,repetir:nueva},303)
+  const p=await empleado('/datos')
+  assert(!p.admin&&!p.sales&&!p.team)
+  if(i===1){
+   const separado=sesion()
+   await separado('/login',{email,password:base})
+   await separado('/datos',null,401)
+   await separado('/login',{email,password:nueva},303)
+   await jefe('/team',{nick:'nea1',disable:1,csrf})
+   await separado('/datos',null,401)
+   await jefe('/team',{nick:'nea1',password:randomUUID(),csrf})
+  }
+ }
+ assert.equal((await jefe('/datos')).team.length,7)
 })

@@ -722,8 +722,8 @@ function alertDialog(){
     '<p class="muted">No hay productos por reponer.</p>');
 }
 function team(){
- const cards=(data.team||[]).map(r=>`<div class="section-top"><span>${esc(r.email)} · ${r.active?'Activo':'Inactivo'}</span>${r.active?action('disable','Desactivar','','subtle','data-nick="'+esc(r.email.split('@')[0].slice(0,-3))+'"'):''}</div>`).join('');
- dialog('Personal',cards+form('team',`<label>Nick · se añade NEA@${esc(data.domain)}<input name="nick" required pattern="[a-zA-Z0-9._\\-]{1,35}" maxlength="35"></label><label>Contraseña individual<input type="password" required name="password" minlength="12" autocomplete="new-password"></label><p class="muted">Si ya existe, se reactiva y cambia su clave. Puede registrar ventas, fiados y atender pedidos.</p>`,'Guardar acceso'));
+ const cards=(data.team||[]).map(r=>`<div class="section-top"><span>${esc(r.email)} · ${r.active?(r.cambio?'Clave temporal':'Activo'):'Inactivo'}</span>${r.active?action('disable','Desactivar','','subtle','data-nick="'+esc(data.directo?r.email.split('@')[0]:r.email.split('@')[0].slice(0,-3))+'"'):''}</div>`).join('');
+ dialog('Personal',cards+form('team',`<label>Usuario · se añade ${data.directo?'':'nea'}@${esc(data.domain)}<input name="nick" required pattern="[a-zA-Z0-9._\\-]{1,35}" maxlength="35"></label><label>Contraseña ${data.directo?'temporal':'individual'}<input type="password" required name="password" minlength="12" autocomplete="new-password"></label><p class="muted">Si ya existe, se reactiva y cambia su clave. ${data.directo?'Deberá elegir una nueva al entrar.':'Puede registrar ventas, fiados y atender pedidos.'}</p>`,'Guardar acceso'));
 }
 function connectBusiness(){
   const el=document.querySelector('meta[name="cliente-dulcinea"]');

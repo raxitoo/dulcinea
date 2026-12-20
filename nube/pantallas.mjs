@@ -5,7 +5,7 @@ export function panel(user){
  return html(plantillas.equipo.replace('<!--session-->',`<input type="hidden" name="csrf" value="${user.csrf}">`))
 }
 export const menu=()=>html(plantillas.carta)
-function marco(interior,status=200){
+export function marco(interior,status=200){
  return html(`<!doctype html><html lang="es-CO"><head><meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  <meta name="theme-color" content="#180710"><title>Dulcinea</title>
@@ -18,17 +18,45 @@ function marco(interior,status=200){
  <a class="irCarta" href="/carta/">Abrir la carta</a></section></main></body></html>`,status)
 }
 export const noDisponible=()=>marco('<h1>Caja en pausa</h1><p>La caja no logró conectarse a la base de datos. Revisa el estado de producción en Amplify y vuelve a intentarlo.</p><a href="/">Reintentar</a>',503)
-export async function login(alta=false,alerta=''){
+const correo='<label>Correo electrónico<input type="email" name="email" required autocomplete="username" autocapitalize="none"></label>'
+const clave=(leyenda='Contraseña',nuevo=false)=>`<label>${leyenda}<span class="pwd"><input type="password" id="password" name="password" minlength="12" maxlength="256" required autocomplete="${nuevo?'new':'current'}-password"><button type="button" id="show" aria-pressed="false">Mostrar</button></span></label>`
+const aviso=mensaje=>mensaje?`<p role="alert" class="warning">${mensaje}</p>`:''
+const codigo='<label>Código de Google Authenticator<input inputmode="numeric" autocomplete="one-time-code" name="otp" maxlength="6" pattern="[0-9]{6}" placeholder="6 dígitos" required></label>'
+const qr=extra=>`<img class="otpImage" width="210" height="210" alt="QR de Google Authenticator" src="${extra.qr}">
+ <details><summary>Clave para copiar</summary><code style="display:block;font-size:13px;overflow-wrap:anywhere;user-select:all;padding:10px">${extra.semilla}</code></details>`
+export function vincular(mensaje=''){
+ return marco(`<h1>Vincula tu autenticador</h1>
+ <p class="muted">Usa los datos de Adminea para ver tu QR privado. El código de administración se consume al confirmar el vínculo.</p>
+ ${aviso(mensaje)}<form method="post" action="/activar">
+ ${correo}${clave()}
+ <label>Código de administración<input name="codigo" type="password" maxlength="256" required autocomplete="off" autocapitalize="none"></label>
+ <button type="submit" class="primary">Mostrar mi QR</button></form>
+ <a href="/">Volver a la caja</a>`)
+}
+export function confirmar({admin,extra,error}){
+ if(admin)return marco(`<h1>Google Authenticator</h1><p>En el teléfono, toca + en Google Authenticator y escanea el QR. En el mismo teléfono, abre «Clave para copiar» y elige la opción basada en tiempo.</p>
+ ${qr(extra)}<p class="muted">Guarda la clave en privado. Tienes cinco minutos para confirmar.</p>
+ ${aviso(error)}<form method="post" action="/confirmar">${codigo}<button type="submit" class="primary">Activar Adminea</button></form>
+ <a href="/activar">Volver a empezar</a>`)
+ return marco(`<h1>Elige tu contraseña</h1><p class="muted">La contraseña inicial es temporal. Crea una propia de al menos 12 caracteres para entrar a Dulcipersonal.</p>
+ ${aviso(error)}<form method="post" action="/confirmar">
+ <label>Nueva contraseña<input type="password" autocomplete="new-password" name="nueva" minlength="12" maxlength="256" required></label>
+ <label>Repite la contraseña<input type="password" autocomplete="new-password" name="repetir" minlength="12" maxlength="256" required></label>
+ <button type="submit" class="primary">Guardar y entrar</button></form>
+ <a href="/">Volver a la caja</a>`)
+}
+export async function login(alta=false,alerta='',estado='nueva'){
+ if(alta&&estado==='pendiente')return vincular(alerta)
+ if(alta&&estado==='lista')return marco('<h1>Caja activada</h1><p>Utiliza tu cuenta y el código de tu autenticador para entrar.</p><a href="/">Iniciar sesión</a>')
  const extra=alta?await verificador():null
  return marco(`<h1>${alta?'Activa tu caja':'Entra a tu caja'}</h1>
  <p class="muted">${alta?'Necesitas el código de activación de la base de datos del negocio. Solo se usa una vez.':'Usa tu cuenta del equipo.'}</p>
  ${alerta?`<p role="alert" class="warning">${alerta}</p>`:''}
  <form method="post" action="${alta?'/activar':'/login'}">
  ${alta?'<label>Código de activación<input name="codigo" type="password" required autocomplete="off"></label>':''}
- <label>Correo electrónico<input type="email" name="email" required autocomplete="username" autocapitalize="none"></label>
- <label>${alta?'Nueva contraseña':'Contraseña'}<span class="pwd"><input type="password" id="password" name="password" minlength="12" maxlength="256" required autocomplete="${alta?'new':'current'}-password"><button type="button" id="show" aria-pressed="false">Mostrar</button></span></label>
- ${alta?`<p>Escanea este QR con tu autenticador. Si recargas esta página, escanea el nuevo QR.</p><img class="otpImage" width="188" height="188" alt="QR del autenticador" src="${extra.qr}"><details><summary>Clave para copiar</summary><code>${extra.semilla}</code></details><input type="hidden" name="factor" value="${extra.semilla}">`:''}
+ ${correo}${clave(alta?'Nueva contraseña':'Contraseña',alta)}
+ ${alta?'<p>Escanea el QR antes de continuar. Si recargas la página, escanea el nuevo QR.</p>'+qr(extra)+'<input type="hidden" name="factor" value="'+extra.semilla+'">':''}
  <label>Código del autenticador<input inputmode="numeric" autocomplete="one-time-code" name="otp" maxlength="6" pattern="[0-9]{6}" ${alta?'required':'placeholder="Solo para Adminea"'}></label>
  <button type="submit" class="primary">${alta?'Activar Adminea':'Ingresar'}</button></form>
- ${alta?'':'<a href="/activar" class="activar">Primera activación</a>'}`)
+ ${alta?'':'<a href="/activar" class="activar">Vincular Google Authenticator</a>'}`)
 }

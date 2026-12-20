@@ -27,8 +27,10 @@ export async function caja(q,user,seleccion,today){
  }
  orders.push(...(await q(`SELECT * FROM pedidos WHERE day=$1 AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day)).map(pedido))
  datos.products=await q('SELECT * FROM productos ORDER BY name')
- datos.domain=dominio()
- datos.team=await q('SELECT email,active FROM usuarios WHERE NOT admin ORDER BY email')
+ const [config]=await q('SELECT dominio_personal FROM tienda WHERE id=1')
+ datos.directo=!!config.dominio_personal
+ datos.domain=config.dominio_personal||dominio()
+ datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
  datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados ORDER BY id DESC')
  datos.sales=await q('SELECT id,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
