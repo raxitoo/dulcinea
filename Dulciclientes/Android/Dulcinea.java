@@ -48,6 +48,10 @@ public final class Dulcinea extends Activity {
                 if (allowed(u)) return false;
                 if (!"https".equals(u.getScheme()) || u.getUserInfo()!=null || u.getHost()==null) return true;
                 if (!request.isForMainFrame()) return true;
+                if ("wa.me".equals(u.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); return true; }
+                    catch (android.content.ActivityNotFoundException ignored) { return false; }
+                }
                 return false;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {

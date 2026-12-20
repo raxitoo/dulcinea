@@ -15,7 +15,7 @@ func TestGuardar(t *testing.T) {
 			t.Fatal(e)
 		}
 		b, e := os.ReadFile(dest)
-		if e != nil || !bytes.Equal(b, demo) || (!bytes.Contains(b, []byte("Ruleta Dulcinea")) && !bytes.Contains(b, []byte("https://dulcinea.amplify.app/"))) {
+		if e != nil || !bytes.Equal(b, demo) || (!bytes.Contains(b, []byte("Ruleta Dulcinea")) && !bytes.Contains(b, []byte("https://dulciclientes.aglowwalnut32.chatgpt.site/"))) {
 			t.Fatal("HTML distinto")
 		}
 		if i == 0 {

@@ -70,7 +70,7 @@ def linux(src,name,admin,dst):
    put(D/'app/assets/OFL-Nunito.txt',root/'usr/share/doc'/pkg/'OFL-Nunito.txt')
    (root/'DEBIAN').mkdir()
    (root/'DEBIAN/control').write_text(f'''Package: {pkg}
-Version: 6.0.0-1
+Version: 7.0.0-1
 Architecture: {arch}
 Section: utils
 Priority: optional
@@ -95,14 +95,14 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  src=D/('Clientes' if admin else 'Dulciclientes')
  dst=out/('Administracion-y-Personal' if admin else 'Clientes')
  html=(src/'Dulcinea.html').read_bytes()
- assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/','location.replace('])
+ assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/' if admin else 'https://dulciclientes.aglowwalnut32.chatgpt.site/','location.replace('])
  assert not any(t.encode() in html for t in ['↗','→','@gmail.com','"stock": 200','"cost": 90000'])
  for ext,subdir,target,member in [('.ipa','iPhone-iPad/Requiere-firma','iPhone-iPad-Requiere-firma','Payload/Dulcinea.app/index.html'),('.apk','Android','Android','assets/index.html')]:
   path=src/('iOS' if ext=='.ipa' else '.')/(name+('-para-firmar' if ext=='.ipa' else '')+ext)
   with zipfile.ZipFile(path) as z:
    assert z.testzip()==None and z.read(member)==html
    if ext=='.ipa':
-    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleVersion']=='600'
+    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleVersion']=='700'
    else:
     run(b/'android/android-15/apksigner','verify',path);run(b/'android/android-15/zipalign','-c','-p','4',path)
   put(path,dst/target/path.name)
@@ -114,7 +114,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  mac_universal(src,name,dst/'macOS')
  win(src,name,admin,dst/'Windows')
  print(f, 'OK · APK, IPA para firmar, macOS universal, Windows x64 y ARM64, DEB amd64 y arm64.',flush=True)
-pack=out.parent/'V6.zip'
+pack=out.parent/'V7.zip'
 with zipfile.ZipFile(pack,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  for path in sorted(out.rglob('*')):
   if path.is_file():

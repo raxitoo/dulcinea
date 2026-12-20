@@ -9,7 +9,7 @@ SetCompressor /SOLID lzma
 !define MUI_ICON "..\Clientes\Iconos\Dulcinea.ico"
 !define MUI_UNICON "..\Clientes\Iconos\Dulcinea.ico"
 !define MUI_WELCOMEPAGE_TITLE "Instalar Dulcinea"
-!define MUI_WELCOMEPAGE_TEXT "Se instala solo para tu usuario. Abre la web del negocio en dulcinea.amplify.app mediante HTTPS. Necesitas Internet."
+!define MUI_WELCOMEPAGE_TEXT "Se instala solo para tu usuario. Abre Dulcinea mediante HTTPS en el navegador del equipo. Necesitas internet."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Dulcinea.exe"

@@ -21,7 +21,7 @@ El negocio usa una aplicación en Ohio, dos accesos HTTPS y una base de datos Po
 
 1. Para este negocio, las cuentas ya existen. Abre **Activación inicial** con el correo, la contraseña y el código de administración que elegiste. Pulsa **Mostrar mi QR** y agrega la cuenta en Google Authenticator. Si usas el mismo dispositivo, abre **Clave para copiar** e introduce la clave en la opción basada en tiempo.
 2. Guarda la clave en un lugar privado. Ingresa los seis dígitos y toca **Activar Adminea** antes de cinco minutos. Si se vence el formulario, vuelve al enlace de activación. El código de administración se consume al confirmar la vinculación.
-3. A partir de entonces entra en **Caja** y elige Administración o Personal. La sesión verificada abre directamente el panel durante 12 horas. Cierra sesión en los equipos compartidos. Los códigos de seis dígitos son de un solo uso.
+3. A partir de entonces entra en **Caja** y elige el sombrero de capitán para Administración o el garfio para Personal. La sesión verificada abre directamente el panel durante 12 horas. Cierra sesión en los equipos compartidos. Los códigos de seis dígitos son de un solo uso.
 4. Los identificadores del equipo funcionan dentro de la app. En el primer ingreso cada empleado debe definir una contraseña nueva. En **Personal**, desde la pantera, puedes desactivar accesos o restablecer claves. Asigna una clave distinta a cada empleado antes de entregarle el acceso. El personal registra ventas, fiados y pedidos.
 5. Solo en otra implementación con una base recién creada y vacía se usa la consulta de lectura `SELECT codigo FROM dulcinea.alta;` del editor SQL para crear al primer administrador por **Activación inicial**. Nunca publiques el resultado.
 
