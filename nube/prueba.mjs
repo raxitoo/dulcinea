@@ -47,6 +47,8 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
   assert(!html.includes('Omitir'))
  }
  intro(lobby)
+ assert(!lobby.includes('<h1>DULCINEA</h1>'))
+ assert(lobby.replace(/<br>/g,'').includes('El lugar favorito y el lado dulce de las noches.'))
  assert(lobby.includes('data-portada'))
  assert(lobby.includes('class="capitan"')&&lobby.includes('class="garfio"'))
  assert(lobby.includes('aria-label="Administración"')&&lobby.includes('aria-label="Personal"')&&!/>(Administración|Personal)<\/a>/.test(lobby))
@@ -185,7 +187,10 @@ test('Enlace de administración y siete usuarios con contraseña de primer uso',
  }
  const jefe=sesion(),personal=sesion()
  const datos={email:admin,password,codigo}
- assert(!(await jefe('/activar')).includes('data:image'))
+ await jefe('/?perfil=admin',null,303)
+ assert((await personal('/?perfil=personal')).includes('Dulcipersonal'))
+ const inicioAlta=await jefe('/activar')
+ assert(inicioAlta.includes('name="codigo"')&&!inicioAlta.includes('name="otp"')&&!inicioAlta.includes('data:image'))
  assert(!(await jefe('/activar',{...datos,codigo:randomUUID()})).includes('data:image'))
  assert(!(await jefe('/activar',{...datos,password:randomUUID()})).includes('data:image'))
  assert(!(await personal('/login',{email:cuenta(1),password:base})).includes('name="nueva"'))
@@ -197,6 +202,7 @@ test('Enlace de administración y siete usuarios con contraseña de primer uso',
  await jefe('/confirmar',{otp:anterior},303)
  assert(!(await jefe('/activar',datos)).includes(secreto.base32))
  const otro=sesion()
+ assert((await otro('/?perfil=admin')).includes('name="otp"'))
  await otro('/login',{email:admin,password,otp:anterior})
  await otro('/datos',null,401)
  assert.equal((await db.query('SELECT vinculacion FROM dulcinea.usuarios WHERE admin')).rows[0].vinculacion,null)

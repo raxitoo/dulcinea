@@ -1,3 +1,4 @@
+import {recepcion} from './recepcion.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {entrar,iniciar,estadoAlta,terminar} from './acceso.mjs'
@@ -26,8 +27,8 @@ async function servir(req,tx){
  if(!post){
   if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
-  if(!path&&!getCookie(req,'caja'))return inicial()
-  if(!['','datos','salud','carta/datos','activar'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
+  if(!path&&perfil!=='admin'&&!getCookie(req,'caja'))return inicial()
+  if(!['','datos','salud','inventario-inicial','carta/datos','activar'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
  }
  const sesion=getCookie(req,'caja'),visita=getCookie(req,'visita')
  const ip=req.headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'')||req.headers.get('x-forwarded-for')?.split(',').at(-1).trim()||'local'
@@ -46,6 +47,7 @@ async function servir(req,tx){
   const q=sql(db)
   await q('SET LOCAL search_path = pg_catalog, dulcinea')
   const ahora=hora(),today=ahora.slice(0,10),clock=ahora.slice(11,16)
+  if(path==='inventario-inicial'&&!post)return new Response('Dulcinea · Recepción de inventario · Clave pública\n'+await recepcion(q),{headers:{'Content-Type':'text/plain; charset=utf-8'}})
   if(path==='salud'){
    await q('SELECT id FROM tienda WHERE id=1')
    return json({ok:true,version:7})
@@ -86,7 +88,12 @@ async function servir(req,tx){
    return res
   }
   const user=await entrar(q,sesion)
-  if(!post&&path==='')return user?panel(user):inicial()
+  if(!post&&path===''){
+   if(user)return panel(user)
+   // En el primer acceso el negocio todavía no dispone de un código TOTP.
+   if(perfil==='admin'&&await estadoAlta(q)==='pendiente')return go('/activar')
+   return inicial()
+  }
   if(!post&&path.startsWith('carta/')||!post&&path.startsWith('foto/'))return archivo(q,path,user,visita&&sha(visita))
   exigir(user,'Vuelve a ingresar.',401)
   if(!post&&path==='datos')return json(await caja(q,user,url.searchParams.get('day'),today))

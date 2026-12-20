@@ -1,12 +1,11 @@
 'use strict';
-const reveal = document.getElementById('show');
-if (reveal) reveal.addEventListener('click', () => {
-  const field = document.getElementById('password');
+document.querySelectorAll('.pwd button').forEach(reveal=>reveal.addEventListener('click', () => {
+  const field = reveal.parentElement.querySelector('input');
   const visible = field.type === 'password';
   field.type = visible ? 'text' : 'password';
   reveal.setAttribute('aria-pressed', String(visible));
   reveal.textContent = visible ? 'Ocultar' : 'Mostrar';
-});
+}));
 
 // Solo el salto siguiente. Evita una segunda entrada al volver de los formularios.
 function irAlPanel(){

@@ -15,9 +15,11 @@
 .preparando .portada .copy,.preparando .portada .dn,.portada.introducing:not(.aterrizando) .copy,.portada.introducing:not(.aterrizando) .dn{opacity:0}
 .portada.introducing .dn{animation-play-state:paused}
 .portada.introducing .escena .agua{will-change:transform,opacity}
+@media(orientation:portrait){
+ .portada.introducing .escena .agua{mask-image:radial-gradient(ellipse,#000 49%,transparent 73%)}
+}
 .portada.aterrizando .copy>*{animation:saludarDN .52s cubic-bezier(.17,.8,.28,1) both}
 .portada.aterrizando .copy h1{animation-delay:.045s}
-.portada.aterrizando .copy p{animation-delay:.10s}
 .portada.aterrizando .copy nav{animation-delay:.15s}
 .portada.aterrizando .escena .dn{animation:recibirDN .45s .16s cubic-bezier(.13,.85,.25,1) both}
 @keyframes recibirDN{from{opacity:0;transform:translateY(-4%) scale(.65) rotate(13deg)}to{opacity:1;transform:translateY(-4%) scale(1) rotate(-7deg)}}

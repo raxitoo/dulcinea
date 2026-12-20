@@ -20,17 +20,17 @@ export function marco(interior,status=200){
 }
 export const noDisponible=()=>marco('<h1>Caja en pausa</h1><p>La caja no logró conectarse a la base de datos. Revisa el estado de producción en Amplify y vuelve a intentarlo.</p><a href="/">Reintentar</a>',503)
 const correo='<label>Correo electrónico<input type="email" name="email" required autocomplete="username" autocapitalize="none"></label>'
-const clave=(leyenda='Contraseña',nuevo=false)=>`<label>${leyenda}<span class="pwd"><input type="password" id="password" name="password" minlength="12" maxlength="256" required autocomplete="${nuevo?'new':'current'}-password"><button type="button" id="show" aria-pressed="false">Mostrar</button></span></label>`
+const clave=(leyenda='Contraseña',nuevo=false)=>`<label>${leyenda}<span class="pwd"><input type="password" id="password" name="password" minlength="12" maxlength="256" required autocomplete="${nuevo?'new':'current'}-password"><button type="button" id="show" aria-controls="password" aria-pressed="false">Mostrar</button></span></label>`
 const aviso=mensaje=>mensaje?`<p role="alert" class="warning">${mensaje}</p>`:''
 const codigo='<label>Código de Google Authenticator<input inputmode="numeric" autocomplete="one-time-code" name="otp" maxlength="6" pattern="[0-9]{6}" placeholder="6 dígitos" required></label>'
 const qr=extra=>`<img class="otpImage" width="210" height="210" alt="QR de Google Authenticator" src="${extra.qr}">
  <details><summary>Clave para copiar</summary><code style="display:block;font-size:13px;overflow-wrap:anywhere;user-select:all;padding:10px">${extra.semilla}</code></details>`
 export function vincular(mensaje=''){
  return marco(`<h1>Vincula tu autenticador</h1>
- <p class="muted">Usa los datos de Adminea para ver tu QR privado. El código de administración se consume al confirmar el vínculo.</p>
+ <p class="muted">Primero usa el código de administración que elegiste para Dulcinea. Al escanear el QR podrás ingresar los seis dígitos de Google Authenticator.</p>
  ${aviso(mensaje)}<form method="post" action="/activar">
  ${correo}${clave()}
- <label>Código de administración<input name="codigo" type="password" maxlength="256" required autocomplete="off" autocapitalize="none"></label>
+ <label>Código de administración<span class="pwd"><input name="codigo" type="password" id="codigo" maxlength="256" required autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none"><button type="button" aria-pressed="false" aria-controls="codigo">Mostrar</button></span></label>
  <button type="submit" class="primary">Mostrar mi QR</button></form>
  <a href="/">Volver a la caja</a>`)
 }
