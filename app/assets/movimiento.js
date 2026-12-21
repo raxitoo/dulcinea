@@ -116,6 +116,7 @@ else window.motion=(()=>{
     node.className='intro';
     node.setAttribute('aria-hidden','true');
     const app=document.getElementById('bienvenida')||document.querySelector(portada?'main':'#app');
+    if(app?.id==='bienvenida'&&(app.hidden||app.dataset.entrando))return;
     const c=screen.getContext('2d');
     if(!c||!app)return;
     let agua=portada?document.querySelector('.escena .agua'):null;
@@ -150,7 +151,12 @@ else window.motion=(()=>{
     function oculta(){if(document.hidden)finish()}
     document.addEventListener('visibilitychange',oculta);
     window.addEventListener('orientationchange',finish,{once:true});
-    node.addEventListener('click',finish);
+    node.addEventListener('click',e=>{
+      const boton=app.id==='bienvenida'?app.querySelector('button.dn'):null;
+      const zona=boton?.getBoundingClientRect();
+      finish();
+      if(zona&&e.clientX>=zona.left&&e.clientX<=zona.right&&e.clientY>=zona.top&&e.clientY<=zona.bottom)boton.click();
+    });
     // Ningún retraso de red debe bloquear la elección del perfil.
     delay=setTimeout(finish,4600);
     const read=name=>{

@@ -94,6 +94,13 @@
   boton('play').hidden=boton('repeat').hidden=true;
   mensaje('Usa los controles de Spotify para reproducir.');
  }
+ // Un navegador puede aplazar los marcos ocultos. El plazo cuenta con la radio visible.
+ function esperarSpotify(){
+  clearTimeout(solicitud);
+  if(ok||modoSimple||localTracks||!d.open||document.hidden||!ctrlSpotify)return;
+  mensaje('Conectando con Spotify…');
+  solicitud=setTimeout(()=>{if(d.open&&!document.hidden&&!ok&&!modoSimple)simple()},18000);
+ }
  function iniciarSDK(){
   const marco=document.createElement('iframe'),ini=actual().id;
   marco.title='Spotify · Dulcinea Radio';
@@ -103,7 +110,7 @@
    if(modoSimple||e.origin!==location.origin||e.source!==marco.contentWindow||e.data?.de!=='radio-spotify')return;
    const {evento,datos}=e.data;
    if(evento==='ready'&&!ok){
-    ok=true;clearTimeout(solicitud);
+    ok=true;clearTimeout(solicitud);mensaje('');
     if(ini!==actual().id)cambiar(p,arrancar);else if(arrancar)play();
    }
    if(evento==='error')simple();
@@ -130,7 +137,7 @@
    if(localTracks){mensaje('Demo sin audio · Abre la radio en la web para escuchar.');boton('play').disabled=true;return}
    if(location.hostname==='dulcinea.amplify.app'){mensaje('Escucha en dulciclientes.amplify.app');return}
    iniciarSDK();
-   solicitud=setTimeout(()=>{if(!ok&&!modoSimple)simple()},14000);
+   esperarSpotify();
   }catch{mensaje('No se pudo cargar la lista. Pulsa reproducir para reintentar.')}
   finally{cargando=false}
  }
@@ -247,10 +254,11 @@
   orb.onclick=()=>{
    if(!tracks.length)preparar();
    cerrarPaneles();if(d.showModal)d.showModal();else d.setAttribute('open','');
-   document.body.classList.add('drOpen');d.scrollTop=0;pintar();
+   document.body.classList.add('drOpen');d.scrollTop=0;pintar();esperarSpotify();
   };
   const cerrar=()=>{if(d.close)d.close();else d.removeAttribute('open');document.body.classList.remove('drOpen');orb.focus({preventScroll:true})};
-  d.addEventListener('close',()=>document.body.classList.remove('drOpen'));
+  d.addEventListener('close',()=>{clearTimeout(solicitud);document.body.classList.remove('drOpen')});
+  document.addEventListener('visibilitychange',esperarSpotify);
   $('.drFind').oninput=filtrar;
   d.onclick=e=>{
    const b=e.target.closest('button');

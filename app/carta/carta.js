@@ -8,7 +8,7 @@ function volverAlInicio(){
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
  window.RadioDN?.parar();
  document.body.classList.add('porton','portada');
- entrada.hidden=false;
+ entrada.hidden=false;delete entrada.dataset.entrando;
  window.scrollTo(0,0);
  window.motion?.intro();
 }
@@ -19,7 +19,7 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
 try{if(window.launchQueue&&window.launchQueue.setConsumer)window.launchQueue.setConsumer(volverAlInicio)}catch{}
 entrada?.querySelector('button').addEventListener('click',()=>{
  if(saliendo||document.body.classList.contains('introducing'))return;
- saliendo=true;
+ saliendo=true;entrada.dataset.entrando='1';
  try{window.RadioDN?.entrar()}catch{}
  if(!network)refresh(true);
  const abrir=()=>{
