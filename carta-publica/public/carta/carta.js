@@ -295,6 +295,7 @@ async function refresh(force=false){
   if(cupon&&(!d.shop.radio||d.radio?.usado||d.radio?.agotados?.includes(cupon.id)||cupon.dia!==d.today)){
    cupon=null;req=token();save();notify('La promoción ya no está disponible. Revisa el total.');
   }
+  if(state?.today&&state.today!==d.today)window.RadioDN?.nuevoDia();
   state=d;network=true;errores=0;proxima=0;
   if(changed||force){render();if(scene==='status'&&sheet.open)status()}
  }catch(e){
@@ -383,7 +384,7 @@ sheet.addEventListener('submit',async e=>{
 function browse5(id){
  close();category=categories.includes(id)?id:category;$('#search input').value='';$('#search').hidden=true;render();window.scrollTo(0,0)
 }
-Dulce.init(()=>({role:'cliente',d:state,totals:totals(),query:question=>call('asistente',{question})}),(a,id)=>{
+Dulce.init(()=>({role:'cliente',d:state||{products:[],shop:{},orders:[]},totals:state?totals():{amount:0},query:question=>call('asistente',{question})}),(a,id)=>{
  if(a==='tab'||a==='menu')browse5(id);
  if(a==='details')details(id);
  if(a==='status')status();

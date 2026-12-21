@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto'
 import {TOTP,Secret} from 'otpauth'
 import QRCode from 'qrcode'
 import {atenderHTTP} from './http.mjs'
+import {reverso,verificarPremio} from './radio.mjs'
 import {hora} from './base.mjs'
 
 test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wallet',async t=>{
@@ -170,19 +171,42 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  const compra=(id,qty,price,total,radio)=>({...payload,radio,total,request:randomUUID(),cart:JSON.stringify([{id,qty,price}]),groups:JSON.stringify([{id,qty,extra:[]}])})
  const tracks=JSON.parse(await readFile('app/carta/seleccion.json','utf8'))
  assert.equal(tracks.length,80)
+ const {validar}=await import('../carta-publica/validar.mjs')
+ assert.throws(()=>validar(tracks.slice(1)))
+ assert.throws(()=>validar([...tracks,tracks[0]]))
+ assert.throws(()=>validar([...tracks.slice(1),tracks[1]]))
+ assert.throws(()=>validar(tracks.map(t=>t.title==='La Jumpa'?{...t,id:'A'.repeat(22)}:t)))
+ assert.throws(()=>validar(tracks.map(t=>t.artist==='RAXT'?{...t,artist:'Cambio'}:t)))
+ assert.equal(new Set(tracks.map(t=>t.id)).size,tracks.length)
+ assert.deepEqual(tracks,JSON.parse(await readFile('carta-publica/public/carta/seleccion.json','utf8')))
+ assert.deepEqual(tracks.filter(t=>/RAXT/i.test(t.artist)||t.title==='La Jumpa').map(t=>t.id).sort(),['3MlzV3nJOBXalFNT0FJsav','7lSptbFwYCGDzshmGHlMti','2mnXxnrX5vCGolNkaFvVeM','6UjhdrnB0A3oHiYvR4goLS'].sort())
  assert(tracks.every(t=>Object.keys(t).sort().join()==='artist,id,title'))
  // Instalación ficticia de prueba. Las asociaciones de la tienda solo existen en su servidor.
  const saved=process.env.DUL_PORTADAS
  t.after(()=>{if(saved===undefined)delete process.env.DUL_PORTADAS;else process.env.DUL_PORTADAS=saved})
  const ids=[1,3,4,5,7,8,9,11,12,14,15,17,19,21,24]
- const temas=Object.fromEntries(ids.map((id,i)=>[tracks[i+29].id,id]))
+ const temas={} // El mapa estático anterior ya no decide los premios.
  process.env.DUL_PORTADAS=JSON.stringify({sal:(await import('node:crypto')).randomBytes(32).toString('hex'),temas})
- const girar=(u,i)=>u('/carta/reverso',{tema:tracks[i].id})
+ const tirada=(fecha,guest='visitante')=>tracks.map(t=>reverso(t.id,guest,fecha))
+ const ganadoras=filas=>filas.filter(t=>t.ficha)
+ const sorteo=tirada(day)
+ const premiadas=ganadoras(sorteo)
+ assert.deepEqual(premiadas.map(f=>f.ficha.id).sort((a,b)=>a-b),ids)
+ assert.deepEqual(tirada(day,'otra persona').map(x=>x.ficha?.id),sorteo.map(x=>x.ficha?.id))
+ assert.deepEqual(sorteo,tirada(day))
+ const manana=new Date(Date.parse(day)+86400000).toISOString().slice(0,10)
+ assert(ganadoras(tirada(manana)).every(f=>!premiadas.some(p=>p.tema===f.tema)))
+ const primera=premiadas[0].ficha
+ assert.throws(()=>verificarPremio(primera.id,primera.pase,'visitante',manana))
+ assert.throws(()=>verificarPremio(primera.id,primera.pase,'otro',day))
+ assert.throws(()=>verificarPremio(primera.id,'A'.repeat(22)+primera.pase.slice(22),'visitante',day))
+ assert.equal(verificarPremio(primera.id,primera.pase,'visitante',day).titulo,primera.titulo)
+ const girar=(u,id)=>u('/carta/reverso',{tema:sorteo.find(x=>(x.ficha?.id||0)===id).tema})
  await usuario()('/carta/reverso',{tema:tracks[29].id},403)
  await cliente('/carta/reverso',{tema:'desconocido'},400)
  assert.equal((await girar(cliente,0)).ficha,null)
  await otro('/carta/datos')
- const [uno,dos,tres]=[await girar(cliente,29),await girar(otro,29),await girar(cliente,30)]
+ const [uno,dos,tres]=[await girar(cliente,1),await girar(otro,1),await girar(cliente,3)]
  assert.equal(uno.ficha.id,1)
  assert.equal(tres.ficha.id,3)
  assert.notEqual(uno.ficha.pase,dos.ficha.pase)

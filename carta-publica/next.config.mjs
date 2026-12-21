@@ -1,3 +1,5 @@
+import {verificarCatalogo} from './validar.mjs'
+verificarCatalogo()
 export default {
  skipTrailingSlashRedirect:true,poweredByHeader:false,
  async headers(){

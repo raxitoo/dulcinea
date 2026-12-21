@@ -22,29 +22,50 @@ const fichas=[
  ].map(([id,titulo,producto,pct,uds])=>({id,titulo,producto,pct,uds}));
 
 const pistas=new Set(temas.map(t=>t.id))
-function configuracion(){
+const firmar=(clave,datos)=>createHmac('sha256',clave).update(JSON.stringify(datos)).digest('hex')
+let ultima
+function configuracion(dia){
  let c
  try{c=JSON.parse(process.env.DUL_PORTADAS)}catch{}
- const filas=Object.entries(c?.temas||{})
- exigir(/^[a-f0-9]{64}$/.test(c?.sal)&&filas.length===fichas.length&&
-  filas.every(([id])=>pistas.has(id))&&fichas.every(f=>filas.some(([,i])=>i===f.id)),
+ exigir(/^[a-f0-9]{64}$/.test(c?.sal)&&pistas.size>=2*fichas.length&&/^\d{4}-\d{2}-\d{2}$/.test(dia),
   'No podemos consultar la portada. Vuelve a intentarlo más tarde.',503)
- return c
+ if(ultima?.dia===dia&&ultima.sal===c.sal)return ultima
+ const clave=Buffer.from(c.sal,'hex')
+ // El día lo determina la caja en hora de Colombia. Dos grupos disjuntos evitan repetir
+ // portadas en días consecutivos. El orden de la playlist no influye en el sorteo.
+ const mitad=(Date.parse(dia+'T00:00:00Z')/86400000)%2
+ const grupo=id=>parseInt(firmar(clave,['grupo',id])[0],16)%2
+ const candidatos=[...pistas].filter(id=>grupo(id)===mitad)
+ const n=fichas.length
+ if(candidatos.length<n||pistas.size-candidatos.length<n){
+  // Si la separación fuera muy desigual, dividir un orden privado en mitades.
+  const orden=ordenar([...pistas],clave,'reserva')
+  candidatos.splice(0,candidatos.length,...orden.filter((_,i)=>i%2===mitad))
+ }
+ const elegidas=ordenar(candidatos,clave,'portadas',dia).slice(0,n)
+ const premios=ordenar(fichas.map(f=>f.id),clave,'premios',dia)
+ ultima={dia,sal:c.sal,clave,temas:new Map(elegidas.map((id,i)=>[id,premios[i]]))}
+ return ultima
 }
-function pase(c,guest,day,id,tema){
- return createHmac('sha256',Buffer.from(c.sal,'hex')).update(JSON.stringify([guest,day,id,tema])).digest('hex')
+function ordenar(ids,clave,uso,dia=''){
+ return ids.map(id=>({id,k:firmar(clave,[uso,dia,id])}))
+  .sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0).map(t=>t.id)
+}
+function pase(clave,guest,day,id,tema){
+ return firmar(clave,[guest,day,id,tema])
 }
 export function reverso(tema,guest,day){
  exigir(pistas.has(tema),'Elige un tema de la radio.')
- const c=configuracion()
- const ficha=fichas.find(f=>f.id===c.temas[tema])
- return {tema,ficha:ficha?{...ficha,pase:pase(c,guest,day,ficha.id,tema),dia:day}:null}
+ const {clave,temas}=configuracion(day)
+ const ficha=fichas.find(f=>f.id===temas.get(tema))
+ return {tema,ficha:ficha?{...ficha,pase:tema+'.'+pase(clave,guest,day,ficha.id,tema),dia:day}:null}
 }
 export function verificarPremio(id,codigo,guest,day){
- const c=configuracion()
- const tema=Object.keys(c.temas).find(k=>c.temas[k]===id)
- exigir(tema&&typeof codigo==='string'&&/^[a-f0-9]{64}$/.test(codigo)&&
-  timingSafeEqual(Buffer.from(codigo,'hex'),Buffer.from(pase(c,guest,day,id,tema),'hex')),
+ const {clave}=configuracion(day)
+ const ficha=fichas.find(f=>f.id===id)
+ // Un pase ya emitido sigue siendo válido ese día aunque se renueve la lista.
+ const partes=typeof codigo==='string'&&/^([A-Za-z0-9]{22})\.([a-f0-9]{64})$/.exec(codigo)
+ exigir(ficha&&partes&&timingSafeEqual(Buffer.from(partes[2],'hex'),Buffer.from(pase(clave,guest,day,id,partes[1]),'hex')),
   'Vuelve a girar la portada antes de usar la promoción.')
- return fichas.find(f=>f.id===id)
+ return ficha
 }

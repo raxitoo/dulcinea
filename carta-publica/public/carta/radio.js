@@ -1,6 +1,8 @@
 'use strict';
 (() => {
  const localTracks=null;
+ const listaSpotify='https://open.spotify.com/playlist/7d2XiRgOIzexHx4MQRaKCS';
+ let enSpotify=false;
  const icons={
   x:'M6 6l12 12M18 6 6 18',queue:'M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12',
   play:'M7 4.5L20 12 7 19.5Z',pause:'M7 5h3v14H7zM14 5h3v14h-3z',
@@ -87,6 +89,7 @@
   const tm=Number(a.position)||0,du=Number(a.duration)||0;
   if(!a.isBuffering&&a.isPaused!==undefined&&tocando===a.isPaused)sonido(!a.isPaused);
   progreso(tm,du,a.isBuffering||a.isPaused);
+  if(du>0&&du<=31000&&tocando&&!a.isBuffering&&$('.drMsg').textContent==='')mensaje('¿Solo oyes una muestra? Abre el tema en Spotify.');
   const fin=sonado&&du>1000&&a.isPaused&&!a.isBuffering&&(tm>=du-300||tm===0&&prevTime>=du-1300);
   prevTime=tm;
   if(fin){
@@ -143,7 +146,7 @@
   if(cargando||tracks.length)return;
   cargando=true;
   try{
-   const arr=localTracks||await fetch('/carta/seleccion.json').then(r=>r.json());
+   const arr=localTracks||await fetch('/carta/seleccion.json',{cache:'no-cache'}).then(r=>r.json());
    if(!arr.length||!arr.every(t=>/^[0-9A-Za-z]{22}$/.test(t.id)&&typeof t.title==='string'&&typeof t.artist==='string'))throw Error();
    tracks=arr;barajar();pintar();
    if(!localTracks&&!d.open&&!ligero())cargar(actual());
@@ -237,7 +240,7 @@
   }
   $('.drLink').href='https://open.spotify.com/track/'+t.id;
   $('.drCount').textContent=String(p+1).padStart(2,'0')+' / '+tracks.length;
-  $('.drSongNo').textContent=tracks.length+' canciones';
+  $('.drLink').setAttribute('aria-label','Abrir '+t.title+' en Spotify');
   boton('mix').setAttribute('aria-pressed',String(mix));
   boton('repeat').setAttribute('aria-pressed',String(repite));
   carrusel();
@@ -369,13 +372,13 @@
   orb.innerHTML=`<img alt="" src="${idDN}"><i></i>`;
   d=document.createElement('dialog');d.id='dnRadio';d.setAttribute('aria-label','Dulcinea Radio');
   d.innerHTML=`<div class="drBox">
-   <div class="drBar">${ctrl('queue','Lista de canciones','aria-expanded="false"')}<div><b>Dulcinea Radio</b><small class="drSongNo">Cargando…</small></div>${ctrl('x','Cerrar radio')}</div>
+   <div class="drBar">${ctrl('queue','Lista de canciones','aria-expanded="false"')}<div><b>Dulcinea Radio</b><a class="drFollow" href="${listaSpotify}" target="_blank" rel="noopener noreferrer" aria-label="Abrir Dulcinea Radio para guardarla en Spotify"><span aria-hidden="true">＋</span>Guardar lista en Spotify</a></div>${ctrl('x','Cerrar radio')}</div>
    <div class="drCenter">
     <div class="drFlow" role="group" aria-label="Portadas"></div>
     <div class="drInfo" aria-live="polite"><h2 class="drTitle"></h2><div class="drArtist"></div></div>
-    <div class="drActions"><span class="drCount"></span><span class="drHint">Toca la portada para girarla</span><a class="drLink" target="_blank" rel="noopener noreferrer" aria-label="Abrir en Spotify">Spotify</a></div>
+    <div class="drActions"><span class="drCount"></span><span class="drHint">Toca la portada para girarla</span><a class="drLink" target="_blank" rel="noopener noreferrer" aria-label="Abrir la canción en Spotify">Abrir tema</a></div>
    </div>
-   <section class="drList" hidden><h3>Lista de canciones</h3><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
+   <section class="drList" hidden><h3>Lista de canciones</h3><small class="drSaveHelp">Para guardar Dulcinea Radio, abre la lista en Spotify y toca +.</small><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
    <div class="drDeck">
     <div class="drTimeline"><small class="drTime">0:00</small><div class="drRange"><span></span></div><small class="drEnd">–:––</small></div>
     <div class="drKeys">${ctrl('mix','Aleatorio')+ctrl('prev','Anterior')+ctrl('play','Reproducir')+ctrl('next','Siguiente')+ctrl('repeat','Repetir canción')}</div>
@@ -390,16 +393,17 @@
    if(!tracks.length||!$('.drList').hidden||!['ArrowRight','ArrowLeft'].includes(e.key))return;
    e.preventDefault();cambiar(p+(e.key==='ArrowRight'?1:-1));
   });
-  let ai=document.querySelector('.aiOrb');
-  if(ai){
-   const espejo=()=>{orb.classList.toggle('rightOrb',ai.classList.contains('leftOrb'));orb.style.setProperty('--alto',ai.style.getPropertyValue('--alto'))};
-   espejo();new MutationObserver(espejo).observe(ai,{attributes:true,attributeFilter:['class','style']});
-  }
-  orb.onclick=()=>{
+  const abrirRadio=()=>{
    if(!tracks.length)preparar();
    cerrarPaneles();if(d.showModal)d.showModal();else d.setAttribute('open','');
    document.body.classList.add('drOpen');d.scrollTop=0;pintar();esperarSpotify();
   };
+  orb.title='Dulcinea Radio · Arrastra para mover';
+  if(typeof Dulce!=='undefined'&&Dulce.flotante)Dulce.flotante(orb,'radio-position',abrirRadio,true);
+  else orb.onclick=abrirRadio;
+  for(const enlace of d.querySelectorAll('a'))enlace.addEventListener('click',()=>{
+   enSpotify=true;parar();
+  });
   const cerrar=()=>{volver();if(d.close)d.close();else d.removeAttribute('open');document.body.classList.remove('drOpen');orb.focus({preventScroll:true})};
   d.addEventListener('close',()=>{volver();clearTimeout(solicitud);document.body.classList.remove('drOpen')});
   document.addEventListener('visibilitychange',esperarSpotify);
@@ -436,7 +440,8 @@
  }
  window.RadioDN={init,entrar(){
   if(!orb)return;
+  if(enSpotify){enSpotify=false;return}
   if(arranco&&tracks.length){barajar();cambiar(0);return}
   arranco=true;play();
- },parar};
+ },parar,nuevoDia(){volver(false)}};
 })();

@@ -26,7 +26,6 @@ body.drOpen{overflow:hidden}
 .drBox{margin:auto;flex:none;display:flex;flex-direction:column;align-items:center;width:100%;gap:clamp(8px,1.6vh,22px);text-align:center}
 .drBar{width:min(620px,92vw);display:flex;align-items:center;justify-content:space-between;line-height:1.2}
 .drBar b{font-size:1.18rem;letter-spacing:-.035em}
-.drBar small{display:block;margin-top:4px;font-size:.8rem;font-weight:400;color:#e8bdc8}
 #dnRadio .drBar button{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 1px 2px #fffcff4f,inset 0 0 1px #fff8;background:#f1cbdb13}
 #dnRadio [aria-expanded=true]{color:#ff83b3}
 .drCenter{width:100%;display:grid;place-items:center;min-width:0}
@@ -145,3 +144,17 @@ body.drOpen :is(.floatIcon,.aiOrb,.radioOrb,.hero),body.drOpen .hero:before{anim
 @media(max-width:355px){.drActions{font-size:.75rem}.drHint{max-width:130px}.drCount{letter-spacing:0}}
 
 @media(prefers-reduced-motion:reduce){#dnRadio[open],#dnRadio *{animation:none!important;transition:none!important}}
+
+/* La música y Dulce conservan posiciones separadas. */
+body .radioOrb{touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+body .radioOrb.dragging{transform:scale(1.1);cursor:grabbing}
+body .radioOrb:focus-visible,#dnRadio a:focus-visible{outline:2px solid #ffd8aa;outline-offset:4px}
+.drBar>div{display:grid;justify-items:center;gap:4px}
+#dnRadio .drFollow{font-size:.82rem;line-height:1.1;min-height:34px;display:inline-flex;align-items:center;gap:4px;justify-content:center;white-space:nowrap;padding:3px 13px 4px 9px;color:#fff5e2;font-weight:700;text-decoration:none;border-radius:99px;border:1px solid #ffeac248;background:linear-gradient(144deg,#fff8c835,#db246427 45%,#e68eab19);box-shadow:inset 0 1px 1px #ffdfc446,0 2px 6px #08000724}
+.drFollow span{font-size:17px;color:#ffdc97}
+.drFollow:active{background:#ff26784d}
+.drSaveHelp{color:#f9d8df;font-size:.8rem;line-height:1.25}
+#dnRadio .drLink{min-height:32px;display:flex;align-items:center;color:#ffdda5}
+#dnRadio .drHint{font-size:clamp(11px,2.6vw,13px)}
+@media(max-width:360px){#dnRadio .drFollow{font-size:12px;padding-inline:6px}.drBar b{font-size:1.03rem}}
+@media(max-height:680px){.drBar>div{gap:1px}#dnRadio .drFollow{min-height:30px}}

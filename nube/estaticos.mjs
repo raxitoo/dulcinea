@@ -1,4 +1,6 @@
 import {mkdir,readFile,writeFile,readdir,copyFile} from 'node:fs/promises'
+import {verificarCatalogo} from '../carta-publica/validar.mjs'
+verificarCatalogo('app/carta/seleccion.json')
 await mkdir('.nube',{recursive:true})
 const html=async name=>(await readFile('app/'+name,'utf8')).replaceAll('"assets/','"/assets/')
 const plantillas={entrada:await html('assets/entrada.html'),equipo:await html('caja.html'),carta:(await html('carta/index.html'))
