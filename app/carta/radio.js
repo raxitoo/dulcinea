@@ -16,7 +16,7 @@
  const idDN='/assets/Dulcinea.png';
  const pista=t=>'spotify:track:'+t.id;
  let tracks=[],orden=[],p=0,mix=true,repite=false,tocando=false,arrancar=false,sonado=false,prevTime=0,ctrlSpotify,ok=false,modoSimple=false;
- let orb,d,leer,aplicar,selected=0,prizeMode=false,cargando,arranco=false,solicitud=0,api,instalando=false,wait;
+ let orb,d,leer,aplicar,selected=0,prizeMode=false,cargando,arranco=false,solicitud=0,wait;
  const $=q=>d.querySelector(q), boton=k=>$('[data-r="'+k+'"]');
  const actual=(delta=0)=>tracks[orden[(p+delta+orden.length)%orden.length]];
  const cartas=new Map();
@@ -49,7 +49,7 @@
  function parar(){
   arrancar=false;clearTimeout(wait);
   try{ctrlSpotify?.pause()}catch{}
-  if(modoSimple&&tracks.length)simple();
+  if(modoSimple&&tracks.length){modoSimple=false;simple()}
   sonido(false);
  }
  function cambiar(indice,oir=true){
@@ -83,11 +83,11 @@
   }
  }
  function simple(){
-  if(localTracks||!tracks.length)return;
+  if(localTracks||!tracks.length||modoSimple&&$('.drSpotify iframe')?.dataset.song===actual().id)return;
   ok=false;modoSimple=true;clearTimeout(wait);
   try{ctrlSpotify?.destroy()}catch{}ctrlSpotify=null;
   const frame=document.createElement('iframe');
-  frame.title='Spotify · '+actual().title;
+  frame.dataset.song=actual().id;frame.title='Spotify · '+actual().title;
   frame.src='https://open.spotify.com/embed/track/'+actual().id+'?theme=0';
   frame.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
   $('.drSpotify').replaceChildren(frame);
@@ -95,18 +95,30 @@
   mensaje('Usa los controles de Spotify para reproducir.');
  }
  function iniciarSDK(){
-  if(!api||!tracks.length||instalando||modoSimple)return;
-  instalando=true;const ini=pista(actual());
-  try{api.createController($('#dnSpotify'),{width:'100%',height:80,uri:ini},c=>{
-   if(modoSimple){try{c.destroy()}catch{}return}
-   ctrlSpotify=c;
-   c.addListener('playback_update',actualizar);
-   c.addListener('playback_started',e=>{if(!modoSimple&&(!e.data?.playingURI||e.data.playingURI===pista(actual())))sonido(true)});
-   c.addListener('ready',()=>{
-    if(ok||modoSimple)return;ok=true;clearTimeout(solicitud);
-    if(ini!==pista(actual()))cambiar(p,arrancar);else if(arrancar)play();
-   })
-  })}catch{simple()}
+  const marco=document.createElement('iframe'),ini=actual().id;
+  marco.title='Spotify · Dulcinea Radio';
+  marco.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';
+  const indicar=(op,id)=>marco.contentWindow?.postMessage({de:'dulcinea-radio',op,id},location.origin);
+  function recibir(e){
+   if(modoSimple||e.origin!==location.origin||e.source!==marco.contentWindow||e.data?.de!=='radio-spotify')return;
+   const {evento,datos}=e.data;
+   if(evento==='ready'&&!ok){
+    ok=true;clearTimeout(solicitud);
+    if(ini!==actual().id)cambiar(p,arrancar);else if(arrancar)play();
+   }
+   if(evento==='error')simple();
+   if(evento==='gesto')mensaje('Pulsa reproducir en Spotify.');
+   if(evento==='playback_update')actualizar({data:datos});
+   if(evento==='playback_started'&&(!datos.playingURI||datos.playingURI===pista(actual())))sonido(true);
+  }
+  ctrlSpotify={
+   play:()=>indicar('play'),pause:()=>indicar('pause'),restart:()=>indicar('restart'),
+   loadEntity:uri=>indicar('cargar',uri.split(':')[2]),
+   destroy:()=>{window.removeEventListener('message',recibir);marco.remove()}
+  };
+  window.addEventListener('message',recibir);
+  marco.src='/carta/reproductor#'+ini;
+  $('.drSpotify').replaceChildren(marco);
  }
  async function preparar(){
   if(cargando||tracks.length)return;
@@ -117,24 +129,35 @@
    tracks=arr;barajar();pintar();
    if(localTracks){mensaje('Demo sin audio · Abre la radio en la web para escuchar.');boton('play').disabled=true;return}
    if(location.hostname==='dulcinea.amplify.app'){mensaje('Escucha en dulciclientes.amplify.app');return}
-   window.onSpotifyIframeApiReady=a=>{api=a;iniciarSDK()};
-   const script=document.createElement('script');
-   script.src='https://open.spotify.com/embed/iframe-api/v1';script.async=true;
-   script.onerror=simple;document.head.append(script);
+   iniciarSDK();
    solicitud=setTimeout(()=>{if(!ok&&!modoSimple)simple()},14000);
   }catch{mensaje('No se pudo cargar la lista. Pulsa reproducir para reintentar.')}
   finally{cargando=false}
  }
+ const esImagen=url=>/^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotifycdn\.com)\//i.test(url);
+ async function portada(id){
+  try{
+   const res=await fetch('/carta/portada/'+id);
+   const src=(await res.json()).image;
+   if(esImagen(src))return src;
+  }catch{}
+  try{
+   const r=await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent('https://open.spotify.com/track/'+id),{credentials:'omit',referrerPolicy:'no-referrer'});
+   const src=(await r.json()).thumbnail_url;
+   if(esImagen(src))return src;
+  }catch{}
+  return '';
+ }
  function caratula(img,t){
   img.dataset.song=t.id;img.alt='Portada de '+t.title;img.src=idDN;
   img.onerror=()=>{img.onerror=null;img.src=idDN};
-  if(!d.open||localTracks)return;
+  if(!d.open||localTracks||!img.parentElement.offsetWidth)return;
   if(!cartas.has(t.id)){
-   const v=fetch('/carta/portada/'+t.id).then(r=>r.ok?r.json():null).then(j=>j?.image||'').catch(()=>'');
+   const v=portada(t.id);
    cartas.set(t.id,v);
   }
   cartas.get(t.id).then(url=>{
-   if(img.dataset.song===t.id&&/^https:\/\/i\.scdn\.co\/image\/[a-z0-9]+$/.test(url))img.src=url;
+   if(img.dataset.song===t.id&&esImagen(url))img.src=url;
    if(!url)cartas.delete(t.id);
   })
  }
