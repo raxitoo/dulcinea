@@ -1,4 +1,5 @@
 import cupones from '../app/carta/beneficios.js'
+import {verificarPremio} from './radio.mjs'
 import {randomInt} from 'node:crypto'
 import {exigir,numero,texto,lista,validarId} from './base.mjs'
 import {medios,vigente,tienda} from './lectura.mjs'
@@ -54,7 +55,7 @@ export async function cliente(q,op,p,guest,day,clock){
  }
  let pase=null
  if(radio){
-  pase=cupones.calcular(radio,lines)
+  pase=cupones.calcular(verificarPremio(radio,p.pase,guest,day),lines)
   exigir(pase,'Faltan productos para esta promoción.')
   discount=pase.ahorro
   total-=discount

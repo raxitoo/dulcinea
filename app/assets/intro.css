@@ -55,25 +55,53 @@ body.porton>:not(#bienvenida,.intro,noscript){visibility:hidden!important;pointe
 @media(orientation:portrait){
  .portada .escena .agua,#bienvenida .agua{inset:-5%;width:auto;height:auto;translate:none;mask-image:none;pointer-events:none}
  .portada .escena .agua svg{filter:none;overflow:hidden;display:block}
- .portada .agua g{animation:olasSuaves 8s steps(425) infinite alternate}
+ .portada .agua g{animation:olasSuaves 8s ease-in-out infinite alternate}
  .portada .escena .dn,#bienvenida .dn img{animation:none;box-shadow:0 8px 28px #85043d47}
  #bienvenida .dn:before,#bienvenida .dn:after{animation:none;opacity:0}
  .portada #bienvenida .dn img{box-shadow:none}
- .portada #bienvenida .dn:after{opacity:0;animation:ecoLigero 3.5s steps(185) infinite}
- .saludoMovil .portada .escena .dn:not(button),.saludoMovil #bienvenida .dn img{animation:luzInicio 1.16s steps(60) both}
- .saludoMovil .portada .copy{animation:saludarDN .42s steps(22) both}
+ .portada #bienvenida .dn:after{opacity:0;animation:ecoLigero 3.5s ease-out infinite}
  .portada .escena .dn:not(button){transform:rotate(-5deg)}
- .saludoMovil #bienvenida .dn{animation:none}
- .saludoMovil #bienvenida .dn:after{animation:none}
- .preparando .portada .copy,.preparando .portada .dn,.preparando #bienvenida .dn{opacity:1}
 }
-@keyframes luzInicio{0%{opacity:.24;transform:scale(.74) rotate(10deg)}65%{opacity:1;transform:scale(1.045) rotate(-7deg)}100%{opacity:1;transform:scale(1) rotate(-5deg)}}
 @keyframes olasSuaves{from{transform:translate(-2%,-2%)}to{transform:translate(3%,3%)}}
 @keyframes ecoLigero{0%{transform:scale(1);opacity:0}20%{opacity:.52}100%{transform:scale(1.36);opacity:0}}
 .ahorro .agua svg{filter:none}
 .ahorro .escena *, .ahorro #bienvenida .dn img,.ahorro #bienvenida .dn:before,.ahorro #bienvenida .dn:after{animation:none!important}
-.ahorro.saludoMovil .escena img.dn,.ahorro.saludoMovil #bienvenida .dn img{animation:luzInicio .62s steps(15) both!important}
 #bienvenida .dn img{transform:rotate(-5deg)}
 @media(prefers-reduced-motion:reduce){
  html .portada .escena *, html #bienvenida .dn:after, html #bienvenida .dn:before,html #bienvenida .dn img{animation:none!important}
+}
+
+/* La gota se abre en la marca. Solo se desplazan capas ya pintadas. */
+.compactaDN{--lado:clamp(102px,min(42vw,26vh),206px);animation:salirDN 2.42s ease-in-out both}
+.compactaDN .agua{inset:-4%;mask-image:none;opacity:.78}
+.compactaDN .agua svg{filter:none;overflow:hidden}
+.compactaDN .agua g{animation:olasSuaves 5s ease-in-out infinite alternate}
+.compactaDN:after{animation:none;opacity:.66}
+.firmaDN{width:var(--lado);height:var(--lado);display:grid;place-items:center;position:relative;z-index:2;pointer-events:none;--fin-x:0px;--fin-y:0px}
+.firmaDN>*{grid-area:1/1;position:absolute;display:block}
+.firmaDN .anilloDN{inset:0;border-radius:50%;border:1px solid #ff86b8;box-shadow:inset 0 -2px 9px #ffde9566,inset 0 4px 6px #ff0a774f,0 3px 15px #e7016b55;animation:ondasInicio 1.46s .31s cubic-bezier(.12,.62,.22,1) both}
+.firmaDN .segundo{animation-delay:.55s;animation-duration:1.63s;border-color:#ffd3a5}
+.firmaDN .perlaDN{width:33%;height:33%;border-radius:50%;box-shadow:inset 0 1px 2px #fff,inset 0 -3px 3px #fff6,0 2px 20px #ff2789bf;background:radial-gradient(circle at 30% 17%,#fff 1%,#ffedf0 5%,transparent 15%),radial-gradient(ellipse at 46% 102%,#ffdda9 3%,#ff106f 26%,#51032f 57%,#ff6faa 81%,#fff);animation:caidaDN .84s cubic-bezier(.4,0,.45,1) both}
+.firmaDN .gemaDN{inset:0;overflow:hidden;border-radius:25%;animation:aparecerDN 2.38s cubic-bezier(.24,.8,.3,1) both;box-shadow:0 12px 36px #0800069e,0 0 34px #ff0c7977}
+.gemaDN img{width:100%;height:100%;display:block}
+.gemaDN:after{content:'';position:absolute;inset:0;background:linear-gradient(112deg,transparent 27%,#ffebef22 37%,#fff9 45%,#fff1 58%,transparent 63%);animation:destelloCristal .82s .74s ease-out both}
+.firmaDN>img{width:142%;max-width:none;height:auto;top:98%;animation:rubricaDN 2.2s cubic-bezier(.22,.8,.24,1) both}
+.firmaDN>img[hidden]{display:none}
+@keyframes caidaDN{0%{opacity:.35;transform:translateY(-185%) scale(.26,.57)}40%{transform:translateY(14%) scale(.92,1.22);opacity:1}55%{transform:scale(1.5,.7)}75%{opacity:1;transform:scale(1.25,1.49)}100%{opacity:0;transform:scale(2.4)}}
+@keyframes ondasInicio{0%{opacity:0;transform:scale(.19)}16%{opacity:.93}100%{opacity:0;transform:scale(2.29)}}
+@keyframes aparecerDN{
+ 0%,20%{opacity:0;transform:translate3d(0,2%,0) rotate(19deg) scale(.19)}
+ 35%{opacity:1;transform:translate3d(0,-13%,0) rotate(-9deg) scale(1.06)}
+ 50%{transform:translate3d(0,-19%,0) rotate(-4deg) scale(.98)}
+ 74%{opacity:1;transform:translate3d(0,-21%,0) rotate(1deg) scale(1)}
+ 95%,100%{opacity:0;transform:translate3d(var(--fin-x),var(--fin-y),0) rotate(-5deg) scale(.92)}
+}
+@keyframes rubricaDN{0%,35%{opacity:0;transform:translate3d(0,24%,0) scale(.77)}55%,79%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translateY(-14%) scale(.92)}}
+@keyframes destelloCristal{from{transform:translateX(-110%)}to{transform:translateX(115%)}}
+@keyframes salirDN{0%,78%{opacity:1}100%{opacity:0}}
+/* Se mantiene la firma estática y breve si se ha pedido reducir el movimiento. */
+@media(prefers-reduced-motion:reduce){
+ .compactaDN,.compactaDN .agua g,.compactaDN .firmaDN>*{animation:none!important}
+ .compactaDN .firmaDN i,.compactaDN .gemaDN:after{display:none}
+ .compactaDN .gemaDN{transform:translateY(-18%)}
 }

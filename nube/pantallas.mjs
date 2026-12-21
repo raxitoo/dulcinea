@@ -13,6 +13,7 @@ export function marco(interior,status=200){
  <link rel="stylesheet" href="/assets/app.css"><link rel="stylesheet" href="/assets/cristal.css">
  <link rel="manifest" href="/assets/app.webmanifest"><link rel="apple-touch-icon" href="/assets/192.png">
  <link rel="icon" href="/assets/192.png">
+ <link rel="stylesheet" href="/assets/intro.css"><script src="/assets/ondas.js" data-acceso defer></script>
  <script src="/assets/movimiento.js" defer></script><script src="/assets/acceso.js" defer></script>
  </head><body class="auth"><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
  ${interior}

@@ -95,47 +95,42 @@ if(typeof module!=='undefined') module.exports={secuencia,tintaDulcinea};
 else window.motion=(()=>{
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animation=0,relojCarga;
-  // La versión vertical usa el icono que ya está en la pantalla. No espera a que se descarguen los logotipos.
-  function vertical(){
-    const raiz=document.documentElement;
-    if(!document.querySelector('.escena .dn'))return;
-    raiz.classList.remove('preparando');
-    raiz.classList.add('saludoMovil');
-    let fin;
-    const terminar=()=>{clearTimeout(fin);raiz.classList.remove('saludoMovil');window.removeEventListener('pagehide',terminar)};
-    fin=setTimeout(terminar,1250);
-    window.addEventListener('pagehide',terminar,{once:true});
-  }
+  // La entrada vertical solo anima capas pequeñas. No depende de la pantalla de perfil.
   function intro(replay=false){
-    if((reduced.matches&&!replay)||document.querySelector('.intro'))return;
+    if(document.querySelector('.intro'))return;
     const info=window.ondasDulcinea;
     if(!info?.reloj)return;
-    if((info.movil.matches||info.ligero)&&!replay)return vertical();
+    if(document.hidden){
+      const visible=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',visible);intro(replay)}};
+      document.addEventListener('visibilitychange',visible);
+      return;
+    }
     const portada=document.body.classList.contains('portada');
     const node=document.createElement('div'), screen=document.createElement('canvas');
     node.className='intro';
     node.setAttribute('aria-hidden','true');
-    const app=document.getElementById('bienvenida')||document.querySelector(portada?'main':'#app');
+    const app=document.getElementById('bienvenida')||document.querySelector('#app')||document.querySelector('main');
     if(app?.id==='bienvenida'&&(app.hidden||app.dataset.entrando))return;
-    const c=screen.getContext('2d');
-    if(!c||!app)return;
+    if(!app)return;
+    const compacto=info.movil.matches||info.ligero||reduced.matches;
+    const c=compacto?null:screen.getContext('2d');
     let agua=portada?document.querySelector('.escena .agua'):null;
     if(!portada&&window.ondasDulcinea){
       agua=document.createElement('div');agua.className='agua';
       node.append(agua);window.ondasDulcinea.dibujar(agua);
     }
-    node.append(screen);
+    if(c)node.append(screen);
     document.body.classList.add('introducing');
     app.setAttribute('inert','');
     document.body.append(node);
-    let finished=false,ola,delay,reloj;
+    let finished=false,ola,delay,reloj,llegada,espera;
     function finish(){
       if(finished)return;
       finished=true;
       reloj?.cancelar();
       window.removeEventListener('orientationchange',finish);
       document.removeEventListener('visibilitychange',oculta);
-      clearTimeout(delay);
+      clearTimeout(delay);clearTimeout(llegada);clearTimeout(espera);
       ola?.cancel();
       document.removeEventListener('keydown',stop);
       window.removeEventListener('pagehide',finish);
@@ -152,21 +147,59 @@ else window.motion=(()=>{
     document.addEventListener('visibilitychange',oculta);
     window.addEventListener('orientationchange',finish,{once:true});
     node.addEventListener('click',e=>{
-      const boton=app.id==='bienvenida'?app.querySelector('button.dn'):null;
-      const zona=boton?.getBoundingClientRect();
+      const boton=[...app.querySelectorAll('#bienvenida button.dn,.copy nav a')].find(b=>{
+        const z=b.getBoundingClientRect();
+        return e.clientX>=z.left&&e.clientX<=z.right&&e.clientY>=z.top&&e.clientY<=z.bottom;
+      });
       finish();
-      if(zona&&e.clientX>=zona.left&&e.clientX<=zona.right&&e.clientY>=zona.top&&e.clientY<=zona.bottom)boton.click();
+      boton?.click();
     });
-    // Ningún retraso de red debe bloquear la elección del perfil.
-    delay=setTimeout(finish,4600);
-    const read=name=>{
+    const imagen=name=>{
       const img=new Image();
       const file='assets/'+name+'.png';
-      img.src=location.protocol==='file:'||!portada?file:'/'+file;
-      return img.decode().then(()=>img);
+      img.alt='';img.src=location.protocol==='file:'||!portada?file:'/'+file;
+      return img;
+    };
+    let alternativa=false;
+    function gota(){
+      if(finished||alternativa)return;
+      alternativa=true;
+      clearTimeout(espera);clearTimeout(delay);
+      screen.remove();
+      const grupo=document.createElement('div');
+      grupo.className='firmaDN';
+      grupo.innerHTML='<i class="anilloDN"></i><i class="anilloDN segundo"></i><i class="perlaDN"></i><div class="gemaDN"></div>';
+      const marca=imagen('Dulcinea'),tipo=imagen('logo');
+      const gema=grupo.querySelector('.gemaDN');
+      marca.onerror=()=>{marca.onerror=null;marca.src=imagen('monograma').src};
+      tipo.onerror=()=>{tipo.hidden=true};
+      gema.append(marca);grupo.append(tipo);
+      const meta=portada&&document.querySelector('.escena .dn');
+      if(meta){
+        const a=meta.getBoundingClientRect(),l=node.getBoundingClientRect();
+        const dx=a.left+a.width/2-l.width/2,dy=a.top+a.height/2-l.height/2;
+        grupo.style.setProperty('--fin-x',dx+'px');
+        grupo.style.setProperty('--fin-y',dy+'px');
+      }
+      node.classList.add('compactaDN');
+      node.append(grupo);
+      if(!reduced.matches)llegada=setTimeout(()=>document.body.classList.add('aterrizando'),1830);
+      delay=setTimeout(finish,reduced.matches?580:2470);
+    }
+    if(!c)return gota();
+    // No bloquear el acceso por una descarga, un decodificador o un lienzo no disponible.
+    delay=setTimeout(finish,4300);
+    espera=setTimeout(gota,950);
+    const read=async name=>{
+      const img=imagen(name);
+      if(img.decode)await img.decode();
+      else if(!img.complete)await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject});
+      if(!img.naturalWidth)throw Error();
+      return img;
     };
     Promise.all([read('monograma'),read('logo')]).then(([mark,logo])=>{
-      if(finished)return;
+      if(finished||alternativa)return;
+      clearTimeout(espera);
       const colored=document.createElement('canvas');
       colored.width=640;colored.height=517;
       const mono=tintaDulcinea(colored,mark);
@@ -216,7 +249,7 @@ else window.motion=(()=>{
         else finish();
       }
       reloj=info.reloj(frame);reloj.pedir();
-    }).catch(finish);
+    }).catch(gota);
   }
   // Los ocho dibujos del GIF se alternan cada 120 ms. Se conserva el archivo de
   // origen y se interpola la postura entre ellos con el reloj de la pantalla.

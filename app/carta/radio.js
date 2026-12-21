@@ -16,11 +16,10 @@
  const idDN='/assets/Dulcinea.png';
  const pista=t=>'spotify:track:'+t.id;
  let tracks=[],orden=[],p=0,mix=true,repite=false,tocando=false,arrancar=false,sonado=false,prevTime=0,ctrlSpotify,ok=false,modoSimple=false;
- let orb,d,leer,aplicar,selected=0,prizeMode=false,cargando,arranco=false,solicitud=0,wait;
+ let orb,d,leer,aplicar,consultar,cargando,arranco=false,solicitud=0,wait;
  const $=q=>d.querySelector(q), boton=k=>$('[data-r="'+k+'"]');
  const actual=(delta=0)=>tracks[orden[(p+delta+orden.length)%orden.length]];
  const cartas=new Map();
- const promo=t=>window.CuponesDN?.fichas.find(f=>f.id===t?.promo);
  function barajar(inicio){
   orden=tracks.map((_,i)=>i);
   if(mix){
@@ -54,6 +53,7 @@
  }
  function cambiar(indice,oir=true){
   if(!tracks.length)return;
+  volver();
   p=(indice+orden.length)%orden.length;arrancar=oir;sonado=false;prevTime=0;
   sonido(false);progreso(0,0);pintar();mensaje('');
   if(modoSimple){simple();return}
@@ -65,16 +65,28 @@
    }catch{simple()}
   }
  }
- function progreso(t,l){
-  $('.drRange span').style.transform='scaleX('+(l?Math.min(1,t/l):0)+')';
-  $('.drTime').textContent=tiempo(t);$('.drEnd').textContent=l?tiempo(l):'–:––';
+ let avance,base=0,largo=0;
+ function progreso(t,l,pausa=false){
+  const barra=$('.drRange span'),ahora=performance.now(),seg=tiempo(t),fin=l?tiempo(l):'–:––';
+  if($('.drTime').textContent!==seg)$('.drTime').textContent=seg;
+  if($('.drEnd').textContent!==fin)$('.drEnd').textContent=fin;
+  const correr=tocando&&!pausa&&d.open&&!document.hidden&&!reducir.matches&&barra.animate&&l>t;
+  // El compositor interpola los intervalos entre mensajes de Spotify sin forzar cálculos de diseño.
+  if(correr&&avance&&largo===l&&Math.abs(ahora-base-t)<350)return;
+  avance?.cancel();avance=null;
+  const transform='scaleX('+(l?Math.min(1,t/l):0)+')';
+  barra.style.transform=transform;
+  if(correr){
+   base=ahora-t;largo=l;
+   avance=barra.animate([{transform},{transform:'scaleX(1)'}],{duration:l-t,easing:'linear',fill:'forwards'});
+  }
  }
  function actualizar(e){
   const a=e.data||{};
   if(modoSimple||!actual()||a.playingURI&&a.playingURI!==pista(actual()))return;
   const tm=Number(a.position)||0,du=Number(a.duration)||0;
   if(!a.isBuffering&&a.isPaused!==undefined&&tocando===a.isPaused)sonido(!a.isPaused);
-  progreso(tm,du);
+  progreso(tm,du,a.isBuffering||a.isPaused);
   const fin=sonado&&du>1000&&a.isPaused&&!a.isBuffering&&(tm>=du-300||tm===0&&prevTime>=du-1300);
   prevTime=tm;
   if(fin){
@@ -134,6 +146,7 @@
    const arr=localTracks||await fetch('/carta/seleccion.json').then(r=>r.json());
    if(!arr.length||!arr.every(t=>/^[0-9A-Za-z]{22}$/.test(t.id)&&typeof t.title==='string'&&typeof t.artist==='string'))throw Error();
    tracks=arr;barajar();pintar();
+   if(!localTracks&&!d.open&&!ligero())cargar(actual());
    if(localTracks){mensaje('Demo sin audio · Abre la radio en la web para escuchar.');boton('play').disabled=true;return}
    if(location.hostname==='dulcinea.amplify.app'){mensaje('Escucha en dulciclientes.amplify.app');return}
    iniciarSDK();
@@ -155,76 +168,202 @@
   }catch{}
   return '';
  }
- function caratula(img,t){
-  img.dataset.song=t.id;img.alt='Portada de '+t.title;img.src=idDN;
-  img.onerror=()=>{img.onerror=null;img.src=idDN};
-  if(!d.open||localTracks||!img.parentElement.offsetWidth)return;
+ // Cada canción conserva su elemento al pasar del lateral al centro, sin volver a pedir la imagen.
+ const fundas=new Map(),reducir=matchMedia('(prefers-reduced-motion: reduce)');
+ let reverso=null,consulta=null,deslizando=false;
+ function ligero(){return document.documentElement.classList.contains('ahorro')}
+ function cargar(t){
   if(!cartas.has(t.id)){
-   const v=portada(t.id);
+   const v=portada(t.id).then(async url=>{
+    if(!url)throw Error();
+    const guardada=new Image();
+    guardada.decoding='async';guardada.src=url;
+    if(guardada.decode)await guardada.decode();
+    return url;
+   }).catch(()=>{cartas.delete(t.id);return ''});
    cartas.set(t.id,v);
   }
-  cartas.get(t.id).then(url=>{
-   if(img.dataset.song===t.id&&esImagen(url))img.src=url;
-   if(!url)cartas.delete(t.id);
-  })
+  return cartas.get(t.id);
+ }
+ function crearFunda(t){
+  const panel=document.createElement('div');
+  panel.className='drSleeve';
+  panel.innerHTML=`<div class="drTurn"><button type="button" class="drFace"><img class="drMark" alt="" src="${idDN}"><img class="drPhoto" alt="" decoding="async" draggable="false"></button></div>`;
+  const face=panel.querySelector('button'),img=panel.querySelector('.drPhoto');
+  img.alt='Portada de '+t.title;
+  img.onload=()=>panel.classList.add('loaded');
+  img.onerror=()=>{panel.classList.remove('loaded');cartas.delete(t.id)};
+  const ficha={panel,face,img};
+  fundas.set(t.id,ficha);
+  $('.drFlow').append(panel);
+  return ficha;
+ }
+ function carrusel(){
+  if(!d.open||!actual())return;
+  const salto=fundas.size>0&&!fundas.has(actual().id);
+  const radio=ligero()?2:3,vivos=new Set();
+  for(const n of [0,1,-1,2,-2,3,-3]){
+   if(Math.abs(n)>radio)continue;
+   const t=actual(n),id=t.id;
+   vivos.add(id);
+   const {panel,face,img}=fundas.get(id)||crearFunda(t);
+   panel.dataset.delta=n;
+   const visible=Math.abs(n)<3&&!(Math.abs(n)>1&&(ligero()||matchMedia('(max-width:720px)').matches));
+   face.setAttribute('aria-label',(n?'Elegir ':'Voltear la portada de ')+t.title);
+   face.tabIndex=visible?0:-1;
+   panel.setAttribute('aria-hidden',String(!visible));
+   if(!img.getAttribute('src')&&!localTracks&&(visible||!ligero()&&Math.abs(n)===2)){
+    cargar(t).then(url=>{if(url&&panel.isConnected&&!img.getAttribute('src'))img.src=url});
+   }
+  }
+  for(const [id,{panel}] of fundas)if(!vivos.has(id)){
+   panel.remove();fundas.delete(id);
+  }
+  if(salto&&!reducir.matches){
+   const flujo=$('.drFlow');
+   flujo.animate?.([{opacity:.28},{opacity:1}],{duration:220,easing:'ease-out'});
+  }
  }
  function pintar(){
   if(!actual())return;
-  const t=actual();
-  $('.drTitle').textContent=t.title;$('.drArtist').textContent=t.artist;
+  const t=actual(),titulo=$('.drTitle');
+  if(titulo.textContent!==t.title||$('.drArtist').textContent!==t.artist){
+   titulo.textContent=t.title;$('.drArtist').textContent=t.artist;
+   const bloque=$('.drInfo');
+   if(d.open&&!reducir.matches&&bloque.animate){
+    bloque.getAnimations?.().forEach(a=>a.cancel());
+    bloque.animate([{opacity:.35,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:230,easing:'ease-out'});
+   }
+  }
   $('.drLink').href='https://open.spotify.com/track/'+t.id;
   $('.drCount').textContent=String(p+1).padStart(2,'0')+' / '+tracks.length;
   $('.drSongNo').textContent=tracks.length+' canciones';
   boton('mix').setAttribute('aria-pressed',String(mix));
   boton('repeat').setAttribute('aria-pressed',String(repite));
-  for(const b of d.querySelectorAll('[data-delta]')){
-   const n=+b.dataset.delta,t=actual(n);
-   b.setAttribute('aria-label',(n?'Elegir ':'Descubrir promoción · ')+t.title);
-   caratula(b.querySelector('img'),t);
-  }
+  carrusel();
   if(!$('.drList').hidden)filtrar();
  }
  function cerrarPaneles(){
-  $('.drReward').hidden=true;$('.drList').hidden=true;$('.drCenter').hidden=false;
-  boton('queue').setAttribute('aria-expanded','false');boton('gift').setAttribute('aria-expanded','false');
+  volver();
+  $('.drList').hidden=true;$('.drCenter').hidden=false;
+  boton('queue').setAttribute('aria-expanded','false');
  }
- function lista(ofertas=false){
-  cerrarPaneles();prizeMode=ofertas;
+ function lista(){
+  cerrarPaneles();
   $('.drCenter').hidden=true;$('.drList').hidden=false;
-  boton(ofertas?'gift':'queue').setAttribute('aria-expanded','true');
-  $('.drList h3').textContent=ofertas?'Premios de Dulcinea':'Dulcinea Radio';
-  $('.drFind').value='';$('.drFind').hidden=ofertas;
-  $('.drPolicy').hidden=!ofertas;filtrar();$('.drItems').scrollTop=0;
+  boton('queue').setAttribute('aria-expanded','true');
+  $('.drFind').value='';filtrar();$('.drItems').scrollTop=0;
  }
  function filtrar(){
   const s=clean($('.drFind').value),box=$('.drItems'),frag=document.createDocumentFragment();
   tracks.forEach((t,i)=>{
-   const f=promo(t);
-   if(prizeMode?!f:!clean(t.title+' '+t.artist).includes(s))return;
+   if(!clean(t.title+' '+t.artist).includes(s))return;
    const b=document.createElement('button');b.type='button';b.dataset.index=i;
    b.innerHTML='<small></small><span><b></b><em></em></span>';
    b.classList.toggle('active',actual()===t);
    b.querySelector('small').textContent=String(i+1).padStart(2,'0');
-   b.querySelector('b').textContent=prizeMode?f.titulo:t.title;
-   b.querySelector('em').textContent=prizeMode?t.title:t.artist;
-   if(f)b.insertAdjacentHTML('beforeend',icon('gift'));
+   b.querySelector('b').textContent=t.title;
+   b.querySelector('em').textContent=t.artist;
    frag.append(b);
   });
   box.replaceChildren(frag);
   if(!box.children.length)box.textContent='No hay coincidencias.';
  }
- function premio(t){
-  cerrarPaneles();const f=promo(t),s=leer();selected=f;
-  $('.drCenter').hidden=true;$('.drReward').hidden=false;
-  $('.drReward h3').textContent=f?f.titulo:'Esta portada no tiene premio';
-  const aviso=!f?'Encuentra los 15 premios en el botón de regalo.':!s?'Vuelve a conectar la carta.':
-    !s.shop.radio||!s.shop.active?'Promoción en pausa.':s.radio?.usado?'Ya usaste un premio hoy.':
-    s.radio?.agotados?.includes(f.id)?'Este premio ya se usó hoy.':'';
-  $('.drReward p').textContent=aviso||'Aplica al producto indicado, sin adicionales. Un premio al día por visitante, hasta agotar el cupo. No se acumula con la ruleta.';
-  boton('apply').hidden=!!aviso;
+ function volver(enfocar=false){
+  consulta?.abort();consulta=null;
+  if(!reverso)return;
+  const {panel,face,back}=reverso;
+  reverso=null;
+  // Al cambiar de pista, la que sale ya muestra su portada sin un fotograma vacío.
+  if(!enfocar){
+   panel.classList.add('enderezar');
+   requestAnimationFrame(()=>requestAnimationFrame(()=>panel.classList.remove('enderezar')));
+  }
+  panel.classList.remove('girada');
+  face.removeAttribute('aria-hidden');face.tabIndex=0;
+  if(enfocar)face.focus({preventScroll:true});
+  back.setAttribute('aria-hidden','true');back.inert=true;
+  back.querySelectorAll('button').forEach(b=>b.tabIndex=-1);
+  $('.drHint').textContent='Toca la portada para girarla';
+  // Borra el contenido en cuanto deja de pertenecer a la canción del centro.
+  if(!enfocar||reducir.matches)back.remove();
+  else setTimeout(()=>back.remove(),420);
  }
- function init(estado,selec){
-  leer=estado;aplicar=selec;
+ async function girar(){
+  if(reverso)return volver(true);
+  const tema=actual().id,{panel,face}=fundas.get(tema);
+  const turn=panel.querySelector('.drTurn');
+  turn.querySelector('.drReverse')?.remove();
+  const back=document.createElement('div');
+  back.className='drReverse';
+  back.innerHTML=`<button type="button" data-r="front" aria-label="Volver a la portada"><span class="drSeal"></span><span class="drResult" role="status" aria-live="polite"><b>Un momento…</b><small></small></span></button><button type="button" data-r="apply" hidden>Usar en mi pedido</button>`;
+  turn.append(back);
+  const titulo=back.querySelector('b'),nota=back.querySelector('small');
+  const ctl=new AbortController(),lado={tema,panel,face,back};
+  reverso=lado;consulta=ctl;
+  panel.classList.add('girada');
+  back.querySelector('button').focus({preventScroll:true});
+  face.tabIndex=-1;face.setAttribute('aria-hidden','true');
+  $('.drHint').textContent='Toca de nuevo para volver';
+  const timer=setTimeout(()=>ctl.abort(),7800);
+  try{
+   const datos=await consultar(tema,ctl.signal);
+   if(reverso!==lado||actual().id!==tema||!d.open)return;
+   if(datos.tema!==tema)throw Error();
+   const f=datos.ficha,s=leer();
+   if(!f){
+    titulo.textContent='Sigue buscando';
+    nota.textContent='Esta portada no tiene premio.';
+    return;
+   }
+   lado.ficha=f;
+   back.querySelector('.drSeal').innerHTML=icon('gift');
+   titulo.textContent=f.titulo;
+   const aviso=!s?'Vuelve a conectar la carta.':!s.shop.radio||!s.shop.active?'Promoción en pausa.':
+    s.radio?.usado?'Ya usaste un premio hoy.':s.radio?.agotados?.includes(f.id)?'Se agotó por hoy.':
+    s.today!==f.dia?'Actualiza la carta.':'';
+   nota.textContent=aviso||'Uno al día, sin adicionales ni ruleta.';
+   back.querySelector('[data-r=apply]').hidden=!!aviso;
+  }catch{
+   if(reverso===lado){
+    titulo.textContent='No se pudo consultar';
+    nota.textContent='Gira la portada de nuevo.';
+   }
+  }finally{clearTimeout(timer);if(consulta===ctl)consulta=null}
+ }
+ function deslizar(){
+  const flow=$('.drFlow');
+  let inicio=null,limpio;
+  flow.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||e.target.closest('[data-r=apply]'))return;
+   clearTimeout(limpio);deslizando=false;
+   inicio={x:e.clientX,y:e.clientY,id:e.pointerId};
+  });
+  flow.addEventListener('pointermove',e=>{
+   if(!inicio||e.pointerId!==inicio.id)return;
+   const x=e.clientX-inicio.x,y=e.clientY-inicio.y;
+   if(!deslizando&&Math.abs(y)>Math.abs(x)&&Math.abs(y)>9){inicio=null;return}
+   if(!deslizando&&Math.abs(x)<10)return;
+   if(!deslizando){
+    deslizando=true;
+    flow.setPointerCapture?.(e.pointerId);
+    flow.classList.add('drag');
+   }
+   if(!reducir.matches)flow.style.transform='translate3d('+Math.max(-68,Math.min(68,x*.42))+'px,0,0)';
+  });
+  const soltar=e=>{
+   if(!inicio||inicio.id!==e.pointerId)return;
+   const delta=e.clientX-inicio.x;
+   inicio=null;flow.classList.remove('drag');flow.style.transform='';
+   if(!deslizando)return;
+   limpio=setTimeout(()=>deslizando=false,300);
+   if(e.type==='pointerup'&&Math.abs(delta)>39)cambiar(p+(delta<0?1:-1));
+  };
+  ['pointerup','pointercancel','lostpointercapture'].forEach(k=>flow.addEventListener(k,soltar));
+  flow.addEventListener('click',e=>{if(deslizando){e.preventDefault();e.stopPropagation();deslizando=false}},true);
+ }
+ function init(estado,selec,consultaTema){
+  leer=estado;aplicar=selec;consultar=consultaTema;
   orb=document.createElement('button');orb.type='button';orb.className='radioOrb';
   orb.setAttribute('aria-label','Dulcinea Radio');orb.title='Dulcinea Radio';
   orb.innerHTML=`<img alt="" src="${idDN}"><i></i>`;
@@ -232,12 +371,11 @@
   d.innerHTML=`<div class="drBox">
    <div class="drBar">${ctrl('queue','Lista de canciones','aria-expanded="false"')}<div><b>Dulcinea Radio</b><small class="drSongNo">Cargando…</small></div>${ctrl('x','Cerrar radio')}</div>
    <div class="drCenter">
-    <div class="drFlow">${[-2,2,-1,1,0].map(n=>'<button type="button" data-delta="'+n+'"><img alt="" src="'+idDN+'"></button>').join('')}</div>
+    <div class="drFlow" role="group" aria-label="Portadas"></div>
     <div class="drInfo" aria-live="polite"><h2 class="drTitle"></h2><div class="drArtist"></div></div>
-    <div class="drActions">${ctrl('gift','Premios de Dulcinea','aria-expanded="false"')}<span class="drCount"></span><a class="drLink" target="_blank" rel="noopener noreferrer" aria-label="Abrir en Spotify">Spotify</a></div>
+    <div class="drActions"><span class="drCount"></span><span class="drHint">Toca la portada para girarla</span><a class="drLink" target="_blank" rel="noopener noreferrer" aria-label="Abrir en Spotify">Spotify</a></div>
    </div>
-   <section class="drList" hidden><h3>Lista</h3><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><p class="drPolicy" hidden>Un cupo diario por premio. Puedes elegir sin escuchar música.</p><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
-   <section class="drReward" hidden>${icon('gift')}<h3></h3><p></p><button type="button" data-r="apply" class="btn">Usar en mi pedido</button><button type="button" data-r="gifts">Todos los premios</button><button type="button" data-r="back">Volver al reproductor</button></section>
+   <section class="drList" hidden><h3>Lista de canciones</h3><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
    <div class="drDeck">
     <div class="drTimeline"><small class="drTime">0:00</small><div class="drRange"><span></span></div><small class="drEnd">–:––</small></div>
     <div class="drKeys">${ctrl('mix','Aleatorio')+ctrl('prev','Anterior')+ctrl('play','Reproducir')+ctrl('next','Siguiente')+ctrl('repeat','Repetir canción')}</div>
@@ -246,6 +384,12 @@
    <div class="drSpotify"><div id="dnSpotify"></div></div>
   </div>`;
   document.body.append(orb,d);
+  deslizar();
+  window.addEventListener('resize',()=>{if(d.open)carrusel()});
+  d.addEventListener('keydown',e=>{
+   if(!tracks.length||!$('.drList').hidden||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+   e.preventDefault();cambiar(p+(e.key==='ArrowRight'?1:-1));
+  });
   let ai=document.querySelector('.aiOrb');
   if(ai){
    const espejo=()=>{orb.classList.toggle('rightOrb',ai.classList.contains('leftOrb'));orb.style.setProperty('--alto',ai.style.getPropertyValue('--alto'))};
@@ -256,8 +400,8 @@
    cerrarPaneles();if(d.showModal)d.showModal();else d.setAttribute('open','');
    document.body.classList.add('drOpen');d.scrollTop=0;pintar();esperarSpotify();
   };
-  const cerrar=()=>{if(d.close)d.close();else d.removeAttribute('open');document.body.classList.remove('drOpen');orb.focus({preventScroll:true})};
-  d.addEventListener('close',()=>{clearTimeout(solicitud);document.body.classList.remove('drOpen')});
+  const cerrar=()=>{volver();if(d.close)d.close();else d.removeAttribute('open');document.body.classList.remove('drOpen');orb.focus({preventScroll:true})};
+  d.addEventListener('close',()=>{volver();clearTimeout(solicitud);document.body.classList.remove('drOpen')});
   document.addEventListener('visibilitychange',esperarSpotify);
   $('.drFind').oninput=filtrar;
   d.onclick=e=>{
@@ -269,14 +413,19 @@
    if(!tracks.length)return preparar();
    if(b.dataset.index!=null){
     const i=+b.dataset.index;
-    if(prizeMode)return premio(tracks[i]);
     cerrarPaneles();return cambiar(orden.indexOf(i));
    }
-   if(b.dataset.delta!=null){const n=+b.dataset.delta;return n?cambiar(p+n):premio(actual())}
-   if(r==='gift'||r==='gifts')return lista(true);
-   if(r==='queue')return $('.drList').hidden||prizeMode?lista():cerrarPaneles();
+   if(b.classList.contains('drFace')){
+    const n=+b.closest('[data-delta]').dataset.delta;
+    return n?cambiar(p+n):girar();
+   }
+   if(r==='front')return volver(true);
+   if(r==='queue')return $('.drList').hidden?lista():cerrarPaneles();
    if(r==='apply'){
-    if(aplicar(selected))cerrar();else $('.drReward p').textContent='Este beneficio no está disponible para tu pedido.';
+    if(!reverso||!reverso.ficha||actual().id!==reverso.tema||!reverso.back.contains(b))return;
+    if(aplicar(reverso.ficha))cerrar();
+    else {b.hidden=true;reverso.back.querySelector('small').textContent='Ya no está disponible para tu pedido.'}
+    return;
    }
    if(r==='play')tocando?parar():play();
    if(r==='mix'){mix=!mix;barajar(orden[p]);pintar()}

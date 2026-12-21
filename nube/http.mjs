@@ -4,6 +4,7 @@ import {entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
+import {reverso} from './radio.mjs'
 import {archivo} from './archivos.mjs'
 
 const go=url=>new Response(null,{status:303,headers:{location:url}})
@@ -73,11 +74,15 @@ async function servir(req,tx){
    res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,43200))
    return res
   }
-  if(['carta/datos','carta/giro','carta/pedido'].includes(path)){
+  if(['carta/datos','carta/giro','carta/pedido','carta/reverso'].includes(path)){
    exigir(post===(path!=='carta/datos')&&req.headers.get('x-carta')==='1','Vuelve a abrir la carta.',403)
    const key=/^[a-f0-9]{64}$/.test(visita)?visita:secreto(),guest=sha(key)
    if(post){
     exigir(key===visita,'Activa las cookies y vuelve a abrir la carta.',403)
+    if(path==='carta/reverso'){
+     await limitar(q,'portada:'+guest,60,60)
+     return json(reverso(p.tema,guest,today))
+    }
     await limitar(q,'carta:'+ip,100,60)
     await q('SELECT id FROM tienda WHERE id=1 FOR UPDATE')
     await cliente(q,path.split('/')[1],p,guest,today,clock)

@@ -23,7 +23,7 @@
     let id=0;
     return {pedir(){id=requestAnimationFrame(cuadro)},cancelar(){cancelAnimationFrame(id)}};
   }
-  const mostrar=!volver&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mostrar=!volver;
   if(portada&&mostrar){
     root.classList.add('preparando');
     // La portada sigue operativa aunque no se pueda cargar el animador.
@@ -67,6 +67,20 @@
     tejer('sur','f',t=>`M ${200-100*t} 639 C ${165-42*t} 453 ${205+t*114} ${354+45*t} ${325+70*t} 320 S ${457-49*t} ${215+84*t} 582 ${290+62*t}`)
   }
   window.ondasDulcinea={dibujar,mostrar,movil,ligero,reloj};
+  // Si el sistema restaura una app en lugar de recargarla, se conserva la sesión.
+  // Las transiciones entre formularios y el regreso desde otra pestaña no son un arranque.
+  if(!document.currentScript?.hasAttribute('data-acceso')){
+    window.addEventListener('pageshow',e=>{
+      if(e.persisted&&!document.getElementById('bienvenida')&&!document.querySelector('dialog[open]'))window.motion?.intro();
+    });
+    let fuera=0;
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){fuera=Date.now();return}
+      if(fuera&&Date.now()-fuera>30000&&!document.getElementById('bienvenida')&&!document.querySelector('dialog[open]')&&
+         (matchMedia('(display-mode: standalone)').matches||navigator.standalone||/; wv\)|iP(?:hone|ad|od)(?!.*Safari)/i.test(navigator.userAgent)))window.motion?.intro();
+      fuera=0;
+    });
+  }
   if(portada)document.addEventListener('DOMContentLoaded',()=>{
     const agua=document.querySelector('.escena .agua');
     if(agua){

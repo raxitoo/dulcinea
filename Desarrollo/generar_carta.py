@@ -22,7 +22,7 @@ html=html.replace('<link rel="stylesheet" href="carta.css">','<style>'+style+'</
 html=html.replace('<link rel="stylesheet" href="/assets/cristal.css">','<style>'+(base/'app/assets/cristal.css').read_text(encoding='utf8')+'</style>').replace('<script src="/assets/dulce.js"></script>','<script>'+(base/'app/assets/dulce.js').read_text(encoding='utf8')+'</script>')
 def recurso(n):
     return (base/'app/assets'/n).read_text(encoding='utf8')
-fuentes={k:embed('/assets/'+k+'.png') for k in ('monograma','logo')}
+fuentes={k:embed('/assets/'+k+'.png') for k in ('monograma','logo','Dulcinea')}
 animacion=recurso('movimiento.js').replace("'assets/'+name+'.png'",'('+json.dumps(fuentes)+')[name]').replace("location.protocol==='file:'||!portada?file:'/'+file","file")
 html=html.replace('<link rel="stylesheet" href="/assets/intro.css">','<style>'+recurso('intro.css')+'</style>')
 html=html.replace('<script src="/assets/ondas.js" data-portada></script>','<script data-portada>'+recurso('ondas.js')+'</script>')

@@ -7,6 +7,10 @@ document.querySelectorAll('.pwd button').forEach(reveal=>reveal.addEventListener
   reveal.textContent = visible ? 'Ocultar' : 'Mostrar';
 }));
 
+// Un enlace guardado puede abrir directamente el formulario de acceso.
+if(location.pathname!=='/confirmar'&&location.pathname!=='/login'&&!document.querySelector('[role=alert],.otpImage')&&
+   !document.referrer.startsWith(location.origin+'/')&&window.ondasDulcinea?.mostrar)window.motion?.intro();
+
 // Solo el salto siguiente. Evita una segunda entrada al volver de los formularios.
 function irAlPanel(){
   try{sessionStorage.setItem('entrada-caja',String(Date.now()))}catch{}

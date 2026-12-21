@@ -4,7 +4,8 @@
 const entrada=document.getElementById('bienvenida');
 let saliendo=false;
 function volverAlInicio(){
- if(!entrada||!entrada.hidden)return;
+ if(!entrada||saliendo)return;
+ if(!entrada.hidden){window.motion?.intro();return}
  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
  window.RadioDN?.parar();
  document.body.classList.add('porton','portada');
@@ -13,7 +14,7 @@ function volverAlInicio(){
  window.motion?.intro();
 }
 window.addEventListener('pageshow',ev=>{if(ev.persisted)volverAlInicio()});
-if(matchMedia('(display-mode: standalone)').matches||navigator.standalone){
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||/; wv\)|iP(?:hone|ad|od)(?!.*Safari)/i.test(navigator.userAgent)){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)volverAlInicio()});
 }
 try{if(window.launchQueue&&window.launchQueue.setConsumer)window.launchQueue.setConsumer(volverAlInicio)}catch{}
@@ -46,7 +47,7 @@ const read=(s,k)=>{try{return JSON.parse(window[s].getItem(k))}catch{return null
 const put=(s,k,v)=>{try{window[s].setItem(k,JSON.stringify(v))}catch{}};
 const local=read('sessionStorage',key);
 let state,category='Peceras',bag=local?.day===day()?local.bag:{},req=local?.req||token();
-let cupon=local?.day===day()&&local?.cupon||0,errores=0,proxima=0;
+let cupon=local?.day===day()&&local?.cupon?.pase&&local.cupon.dia===day()?local.cupon:null,errores=0,proxima=0;
 let busy=false,spinning=false,scene='',toast,network=true,pending=false,revision=0;
 const save=()=>put('sessionStorage',key,{day:day(),bag,req,cupon});
 const label=p=>p.name;
@@ -120,7 +121,7 @@ function updateCatalog(){
  }).join('')||'<div class="item">No hay productos que coincidan.</div>';
 }
 function avisoRadio(t){
- const ficha=window.CuponesDN?.fichas.find(x=>x.id===cupon);
+ const ficha=cupon;
  if(!ficha)return '';
  return `<div class="premioPedido"><b>Dulcinea Radio</b><div>${esc(ficha.titulo)}</div>${t.beneficio?'':'<small>Agrega el producto y la cantidad indicados. No se acumula con la ruleta.</small>'}${button('quitarCupon','Quitar promoción','btn ghost')}</div>`;
 }
@@ -259,7 +260,7 @@ function mock(op,fields){
  if(op==='giro'&&!d.percent)d.percent=[5,10,15][Math.floor(Math.random()*3)];
  if(op==='pedido'){
   const t=totals();
-  if(t.beneficio)d.radio={usado:true,agotados:[cupon]};else if(t.rebate)d.used=true;
+  if(t.beneficio)d.radio={usado:true,agotados:[cupon.id]};else if(t.rebate)d.used=true;
   d.orders=[{id:1+(d.orders[0]?.id||0),day:d.today,status:'Simulado',payment:fields.payment,pickup:'Prueba local',clock:new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),total:t.amount,discount:t.rebate,lines:t.rows.map(l=>({name:l.name,price:l.net,qty:l.qty}))},...d.orders].slice(0,6);
  }
  put('localStorage',key+'-spin',d);
@@ -291,8 +292,8 @@ async function refresh(force=false){
   const d=await call();
   if(seq!==revision||busy||sheet.open&&scene!=='status')return;
   const changed=!state||!network||JSON.stringify(state)!==JSON.stringify(d);
-  if(cupon&&(!d.shop.radio||d.radio?.usado||d.radio?.agotados?.includes(cupon)||state&&state.today!==d.today)){
-   cupon=0;req=token();save();notify('La promoción ya no está disponible. Revisa el total.');
+  if(cupon&&(!d.shop.radio||d.radio?.usado||d.radio?.agotados?.includes(cupon.id)||cupon.dia!==d.today)){
+   cupon=null;req=token();save();notify('La promoción ya no está disponible. Revisa el total.');
   }
   state=d;network=true;errores=0;proxima=0;
   if(changed||force){render();if(scene==='status'&&sheet.open)status()}
@@ -344,7 +345,7 @@ document.addEventListener('click',e=>{
  case 'less':case 'more':draft.qty=Math.min(50,Math.max(1,draft.qty+(a==='more'?1:-1)));compose();break;
  case 'include':if(adjust([draft.id,...draft.extra].join('-'),draft.qty)){close();notify('Añadido a tu pedido')}break;
  case 'details':details(id);break;
- case 'quitarCupon':cupon=0;req=token();save();render();if(scene==='cart')cart();break;
+ case 'quitarCupon':cupon=null;req=token();save();render();if(scene==='cart')cart();break;
  case 'cart':cart();break;
  case 'clear':bag={};req=token();save();close();render();break;
  case 'checkout':checkout();break;
@@ -373,8 +374,8 @@ sheet.addEventListener('submit',async e=>{
  const t=totals();if(!t.rows.length||+f.dataset.total!==t.amount)return cart();
  busy=true;revision++;const btn=f.querySelector('button[type=submit]');btn.disabled=true;
  try{
-  state=await call('pedido',{...fields,radio:t.beneficio?cupon:'',request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra})=>({id,qty,extra}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
-  cupon=0;req=token();bag={};save();network=true;render();status();
+  state=await call('pedido',{...fields,radio:t.beneficio?cupon.id:'',pase:t.beneficio?cupon.pase:'',request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra})=>({id,qty,extra}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
+  cupon=null;req=token();bag={};save();network=true;render();status();
  }catch(e){
    warn(e.name==='AbortError'||e.name==='TypeError'?'No hubo respuesta. Cierra y revisa Mis pedidos antes de volver a enviar.':e.message);
  }finally{busy=false;btn.disabled=false}
@@ -390,10 +391,15 @@ Dulce.init(()=>({role:'cliente',d:state,totals:totals(),query:question=>call('as
  if(a==='wheel'&&state.shop.active&&state.shop.wheel)roulette();
 });
 try{window.RadioDN?.init(()=>network?state:null,ficha=>{
- if(!network||!state?.shop.active||!state.shop.radio||state.radio?.usado||state.radio?.agotados?.includes(ficha.id))return false;
- const producto=state.products.find(p=>p.available&&window.CuponesDN.calcular(ficha.id,[{...p,qty:ficha.uds}]));
+ if(!ficha||!network||!state?.shop.active||ficha.dia!==state.today||!state.shop.radio||state.radio?.usado||state.radio?.agotados?.includes(ficha.id))return false;
+ const producto=state.products.find(p=>p.available&&window.CuponesDN.calcular(ficha,[{...p,qty:ficha.uds}]));
  if(!producto)return false;
- cupon=ficha.id;req=token();save();browse5(producto.category);notify('Promoción elegida · '+ficha.titulo);return true;
+ cupon=ficha;req=token();save();browse5(producto.category);notify('Promoción elegida · '+ficha.titulo);return true;
+},async (tema,signal)=>{
+ if(demo)return {tema,ficha:null};
+ const r=await fetch('/carta/reverso',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-Carta':'1'},body:new URLSearchParams({tema}),signal});
+ if(!r.ok)throw Error('Sin respuesta');
+ return r.json();
 })}catch{console.warn('Radio no disponible')}
 if(!demo&&'serviceWorker'  in navigator)navigator.serviceWorker.register('/carta/sw.js',{scope:'/carta/'}).catch(()=>{});
 if(!demo){setInterval(()=>{if(!document.hidden&&entrada.hidden)refresh()},10000);window.addEventListener('online',()=>refresh(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&entrada.hidden)refresh(true)})}
