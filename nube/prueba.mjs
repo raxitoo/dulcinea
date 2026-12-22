@@ -487,3 +487,29 @@ test('Firma, versión e identidad de los accesos instalables', async ()=>{
  const windows=await readFile('instalador/demo.nsi','utf8')
  assert(windows.includes(firma)&&windows.includes(version)&&windows.includes('"DisplayVersion"')&&windows.includes('"Publisher"'))
 })
+
+test('Corrección del dominio conserva cuentas, sesiones y cambios pendientes',async t=>{
+ const db=new PGlite()
+ t.after(()=>db.close())
+ const archivo='20261222000003_dominio_personal.sql'
+ for(const f of (await readdir('migrations')).filter(f=>f.endsWith('.sql')&&f<archivo).sort())
+  await db.exec(await readFile('migrations/'+f,'utf8'))
+ const migrar=await readFile('migrations/'+archivo,'utf8')
+ await db.exec(`UPDATE dulcinea.tienda SET dominio_personal='duclinea.dnd';
+ INSERT INTO dulcinea.usuarios(email,admin,active,clave,cambio)
+ SELECT 'nea'||n||'@duclinea.dnd',false,n<>6,'digest'||n,n<>1 FROM generate_series(1,7) n;
+ INSERT INTO dulcinea.sesiones VALUES ('s','nea1@duclinea.dnd','c',now());
+ INSERT INTO dulcinea.confirmaciones VALUES ('nea7@duclinea.dnd','p',now());
+ INSERT INTO dulcinea.usuarios(email,admin,clave,factor) VALUES ('jefe@duclinea.dnd',true,'digest','factor');
+ INSERT INTO dulcinea.usuarios(email,admin,clave) VALUES ('nea7@dulcinea.dnd',false,'otra');`)
+ await assert.rejects(db.exec(migrar), e=>e.code==='23505')
+ await db.exec("DELETE FROM dulcinea.usuarios WHERE email='nea7@dulcinea.dnd'")
+ const usuarios=async()=> (await db.query('SELECT * FROM dulcinea.usuarios ORDER BY email')).rows
+ const antes=await usuarios()
+ await db.exec(migrar)
+ await db.exec(migrar)
+ assert.deepEqual(await usuarios(),antes.map(u=>u.admin?u:{...u,email:u.email.replace('duclinea.dnd','dulcinea.dnd')}))
+ assert.equal((await db.query('SELECT dominio_personal FROM dulcinea.tienda')).rows[0].dominio_personal,'dulcinea.dnd')
+ assert.equal((await db.query('SELECT email FROM dulcinea.sesiones')).rows[0].email,'nea1@dulcinea.dnd')
+ assert.equal((await db.query('SELECT email FROM dulcinea.confirmaciones')).rows[0].email,'nea7@dulcinea.dnd')
+})
