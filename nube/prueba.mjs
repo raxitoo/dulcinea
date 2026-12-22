@@ -41,7 +41,9 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
   assert.equal(portada.match(/<button/g)?.length,1)
   assert.match(portada,/aria-label="Entrar a la carta"/)
   assert.doesNotMatch(portada,/Toca |get started|perfil=|<nav/i)
-  assert(contenido.includes('<firma-dn>')&&contenido.includes('/assets/firma.js'))
+  assert.doesNotMatch(portada,/<firma-dn|Developed by/i)
+  assert.match(contenido,/<footer>.*<firma-dn><\/firma-dn><\/footer>/)
+  assert(contenido.includes('/assets/firma.js'))
   assert.match(contenido,/src="\/assets\/movimiento\.js"/)
   assert(contenido.includes('href="/carta/carta.css"'))
   assert(contenido.includes('src="/carta/carta.js"'))
@@ -50,11 +52,12 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert.deepEqual(await cliente('/salud'),{ok:true,version:'10.16.2026'})
  const lobby=await jefe('/')
  assert(lobby.includes('perfil=admin')&&lobby.includes('perfil=personal')&&!lobby.includes('/carta'))
- const intro=html=>{
-  for(const asset of ['ondas.js','intro.css','movimiento.js','firma.css','firma.js'])assert(html.includes('/assets/'+asset))
+ const intro=(html,sesion=true)=>{
+  for(const asset of ['ondas.js','intro.css','movimiento.js'])assert(html.includes('/assets/'+asset))
+  for(const asset of ['firma.css','firma.js'])assert.equal(html.includes('/assets/'+asset),sesion)
   assert(!html.includes('Omitir'))
  }
- intro(lobby)
+ intro(lobby,false)
  assert(!lobby.includes('<h1>DULCINEA</h1>'))
  assert(lobby.replace(/<br>/g,'').includes('El lugar favorito y el lado dulce de las noches.'))
  assert(lobby.includes('data-portada'))
@@ -62,9 +65,14 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert(lobby.includes('aria-label="Administración"')&&lobby.includes('aria-label="Personal"')&&!/>(Administración|Personal)<\/a>/.test(lobby))
  const login=await jefe('/?perfil=personal')
  assert(login.includes('name="email"')&&!login.includes('name="otp"')&&!login.includes('/carta'))
- assert((await jefe('/?perfil=admin')).includes('name="otp"'))
+ const inicioAdmin=await jefe('/?perfil=admin')
+ assert(inicioAdmin.includes('name="otp"'))
  assert((await cliente('/carta/')).includes('data-a="vip"'))
  const alta=await jefe('/activar')
+ for(const inicio of [lobby,login,inicioAdmin,alta]){
+  assert.doesNotMatch(inicio,/<firma-dn|\/assets\/firma\.(js|css)/)
+  assert.doesNotMatch(inicio.split('<body')[1],/Developed by|10\.16\.2026/)
+ }
  const factor=alta.match(/name="factor" value="([^"]+)/)[1]
  const otp=new TOTP({secret:Secret.fromBase32(factor)}).generate()
  const codigo=(await db.query('SELECT codigo FROM dulcinea.alta')).rows[0].codigo
@@ -458,6 +466,11 @@ test('Firma, versión e identidad de los accesos instalables', async ()=>{
  for(const asset of ['firma.js','firma.css','ceege.svg']){
   const original=await readFile('app/assets/'+asset,'utf8')
   assert.equal(await readFile('carta-publica/public/assets/'+asset,'utf8'),original)
+  if(asset==='firma.js'){
+   assert.match(original,/Developed by <b>Dulcinea DND<\/b>/)
+   assert.match(original,/class="ceege">Ceege/)
+   assert(!original.includes(version))
+  }
   if(asset==='ceege.svg'){
    assert.match(original,/<path /)
    assert.doesNotMatch(original,/<image|<rect|data:image/)

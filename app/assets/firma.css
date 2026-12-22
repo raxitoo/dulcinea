@@ -33,23 +33,4 @@ firma-dn .ceege { font-weight: 700; color: var(--oro) }
   }
 }
 .wrap footer.credito { flex-direction: column; align-items: center; gap: 8px; text-align: center }
-.auth firma-dn { margin: 24px auto 0; padding: 0 10px }
 .client5 footer firma-dn, dialog firma-dn { margin-top: 18px }
-.portada .sello-portada {
-  position: relative;
-  z-index: 2;
-  grid-column: 1 / -1;
-  padding: 0 10px max(env(safe-area-inset-bottom), 16px);
-}
-main.inicio-equipo { grid-template-rows: 1fr auto auto }
-.portada .copy { padding-bottom: clamp(20px, 4vh, 48px) }
-@media (min-width:790px) and (orientation:landscape), (max-height:560px) and (orientation:landscape) {
-  main.inicio-equipo { grid-template-rows: 1fr auto }
-  .portada .copy { padding-bottom: 0 }
-}
-#bienvenida firma-dn {
-  position: absolute;
-  inset: auto 8px max(env(safe-area-inset-bottom), 5vh);
-  color: #f3d5dd;
-  text-shadow: 0 1px 4px #17020e;
-}

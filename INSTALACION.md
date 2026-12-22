@@ -19,7 +19,7 @@ También puedes obtener los [instaladores por separado](Descargas/README.md). Pa
 Get-FileHash -LiteralPath .\Dulcinea-10.16.2026.zip -Algorithm SHA256
 ```
 
-El resultado del paquete original, sin importar mayúsculas, debe ser `0c941d4e7747e3e99236630c5b70714719bd938057852d44338b8725c1ee7d28`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
+El resultado del paquete original, sin importar mayúsculas, debe ser `9472fc11a8a4fc3ca8e0baca9a4c153bd1d5df7e5dd1a137ab11c26ee25a2d11`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
 
 ## iPhone y iPad
 
@@ -44,6 +44,8 @@ Los archivos para pruebas requieren iOS o iPadOS 16 o posterior y una firma para
 Si iOS rechaza la firma, conserva el texto del error sin mostrar tu cuenta, los códigos, el QR ni la contraseña. Comprueba la vigencia de la firma, la comunicación con AltServer y el límite de apps del dispositivo. La firma de prueba es personal. Para distribuir a terceros por canales de Apple hacen falta las credenciales y el proceso de distribución correspondientes.
 
 ## Android y Lenovo
+
+Los APK conservan el acceso firmado de la primera entrega. La pantalla breve de conexión puede mostrar el crédito anterior. La web ya muestra el crédito actualizado solo después de entrar.
 
 1. Extrae el paquete y abre `Android/Dulcinea.apk` o `Android/Dulciclientes.apk`. Los dos APK se firmaron con la misma llave nueva para la primera instalación. Requieren Android 8 o posterior y una vista web del sistema actualizada.
 2. Comprueba el nombre y el origen del archivo. Sigue el instalador del sistema si tu dispositivo permite aplicaciones de prueba. Conserva las protecciones de Android. Si tu organización o Play Protect bloquean la instalación, utiliza el enlace web y revisa el mensaje con tu administrador.

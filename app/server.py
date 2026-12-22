@@ -87,10 +87,8 @@ def layout(title,body):
     <link rel="preload" href="/assets/monograma.png" as="image"><link rel="preload" href="/assets/logo.png" as="image">
     <title>Dulcinea</title><link rel="manifest" href="/assets/app.webmanifest"><link rel="apple-touch-icon" href="/assets/monograma-fucsia.png"><script defer src="/assets/movimiento.js"></script><script defer src="/assets/acceso.js"></script><meta name="author" content="Developed by dulcinea.dnd S.A.S &amp; Ceege">
   <meta name="application-version" content="10.16.2026">
-  <link rel="stylesheet" href="/assets/firma.css">
-  <script defer src="/assets/firma.js"></script>
 </head>
-    <body class="auth"><main>{body}<firma-dn></firma-dn></main></body></html>"""
+    <body class="auth"><main>{body}</main></body></html>"""
 
 class Invalid(ValueError): pass
 def num(p,key,minimum=0):

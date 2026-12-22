@@ -99,6 +99,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  html=(src/'Dulcinea.html').read_bytes()
  assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/' if admin else 'https://dulciclientes.amplify.app/','location.replace('])
  assert b'10.16.2026' in html and b'dulcinea.dnd S.A.S &amp; Ceege' in html
+ assert b'<firma-dn' not in html and b'firma.js' not in html
  assert not any(t.encode() in html for t in ['↗','→','@gmail.com','"stock": 200','"cost": 90000'])
  for ext,subdir,target,member in [('.ipa','iPhone-iPad/Requiere-firma','iPhone-iPad-Requiere-firma','Payload/Dulcinea.app/index.html'),('.apk','Android','Android','assets/index.html')]:
   path=src/('iOS' if ext=='.ipa' else '.')/(name+('-para-firmar' if ext=='.ipa' else '')+ext)
