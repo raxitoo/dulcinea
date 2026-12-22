@@ -252,7 +252,7 @@ function about(){
  try{saved=localStorage.getItem('dulCartaHost')||'https://dulciclientes.amplify.app/'}catch{}
  show('about','Dulciclientes',`<img class="bigCat" src="/assets/perfil.png" alt=""><p>${demo?'Estás en la demo. Los pedidos y los premios se simulan en este dispositivo. Para usar la carta real, pide el enlace del negocio.':'Elige tus productos y envía tu pedido a la barra. Abre Mis pedidos para seguir su estado.'}</p>
  ${demo?'<form id="connect"><label>Enlace HTTPS del negocio<input name="url" type="url" value="'+esc(saved)+'" placeholder="https://dulciclientes.amplify.app/" required></label><button class="btn" type="submit">Abrir carta conectada</button></form>':'<p>Para instalar la carta, usa la opción de añadir a la pantalla de inicio de tu navegador.</p>'}
- <p class="sub">La ruleta está sujeta a disponibilidad. El premio queda reservado al enviar el pedido y se libera si la barra cancela ese mismo día. El comercio valida el pago y la edad en la entrega.</p><p class="gold">@dulcinea.dnd</p>`);
+ <p class="sub">La ruleta está sujeta a disponibilidad. El premio queda reservado al enviar el pedido y se libera si la barra cancela ese mismo día. El comercio valida el pago y la edad en la entrega.</p><p class="gold">@dulcinea.dnd</p><firma-dn></firma-dn>`);
 }
 function mock(op,fields){
  let d=read('localStorage',key+'-spin');

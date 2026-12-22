@@ -1,0 +1,33 @@
+{
+  "FixedFileInfo": {
+    "FileVersion": {
+      "Major": 10,
+      "Minor": 16,
+      "Patch": 2026,
+      "Build": 0
+    },
+    "ProductVersion": {
+      "Major": 10,
+      "Minor": 16,
+      "Patch": 2026,
+      "Build": 0
+    },
+    "FileFlagsMask": "3f",
+    "FileFlags": "00",
+    "FileOS": "040004",
+    "FileType": "01",
+    "FileSubType": "00"
+  },
+  "StringFileInfo": {
+    "CompanyName": "Developed by dulcinea.dnd S.A.S & Ceege",
+    "ProductVersion": "10.16.2026",
+    "FileVersion": "10.16.2026",
+    "Comments": "Developed by dulcinea.dnd S.A.S & Ceege"
+  },
+  "VarFileInfo": {
+    "Translation": {
+      "LangID": "240A",
+      "CharsetID": "04B0"
+    }
+  }
+}

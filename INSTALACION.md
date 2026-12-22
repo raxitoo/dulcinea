@@ -1,25 +1,25 @@
-# Instalar Dulcinea V9
+# Instalar Dulcinea 10.16.2026
 
 <img src="app/assets/192.png" width="76" alt="Ícono de Dulcinea"> <img src="app/assets/perfil.png" width="76" alt="Foto del perfil">
 
 La aplicación siempre consulta el servidor de AWS. Necesitas internet. El equipo puede usar su acceso aunque el computador de la oficina esté apagado.
 
-| Para quién | Carpeta de V9.zip | Enlace directo |
+| Para quién | Carpeta de Dulcinea-10.16.2026.zip | Enlace directo |
 | --- | --- | --- |
 | Dueño y personal | `Administracion-y-Personal` | [Caja de Dulcinea](https://dulcinea.amplify.app/) |
 | Clientes | `Clientes` | [Dulciclientes](https://dulciclientes.amplify.app/) |
 
-Primero comprueba el [estado del servidor](https://dulcinea.amplify.app/salud). Debe aparecer `{"ok":true,"version":9}`. Si acabas de abrir el negocio, sigue la [guía de primera activación](AMPLIFY.md#2-vincular-el-teléfono-de-administración). En la portada, el sombrero de capitán abre Adminea y el garfio abre Dulcipersonal. En comercios con un terminal compartido, cierra sesión al terminar el turno.
+Primero comprueba el [estado del servidor](https://dulcinea.amplify.app/salud). Debe aparecer `{"ok":true,"version":"10.16.2026"}`. Si acabas de abrir el negocio, sigue la [guía de primera activación](AMPLIFY.md#2-vincular-el-teléfono-de-administración). En la portada, el sombrero de capitán abre Adminea y el garfio abre Dulcipersonal. En comercios con un terminal compartido, cierra sesión al terminar el turno.
 
 ## Descarga y comprobación
 
-También puedes obtener los [instaladores por separado](Descargas/README.md). Para tener los paquetes de todas las plataformas usa el archivo **V9.zip** entregado con esta versión. En Windows abre PowerShell en la carpeta de descarga y comprueba el archivo antes de extraerlo.
+También puedes obtener los [instaladores por separado](Descargas/README.md). Para tener los paquetes de todas las plataformas usa el archivo **Dulcinea-10.16.2026.zip** entregado con esta versión. En Windows abre PowerShell en la carpeta de descarga y comprueba el archivo antes de extraerlo.
 
 ```powershell
-Get-FileHash -LiteralPath .\V9.zip -Algorithm SHA256
+Get-FileHash -LiteralPath .\Dulcinea-10.16.2026.zip -Algorithm SHA256
 ```
 
-El resultado del paquete original, sin importar mayúsculas, debe ser `fe1d2b4e1eab367fce75dd3d1342a09fc00b3cc88cfbc53a31d924ce872271aa`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
+El resultado del paquete original, sin importar mayúsculas, debe ser `0c941d4e7747e3e99236630c5b70714719bd938057852d44338b8725c1ee7d28`. Si difiere, detente y revisa la procedencia. El ZIP que genera GitHub con **Download ZIP** contiene las fuentes y tiene otra huella.
 
 ## iPhone y iPad
 
@@ -45,13 +45,15 @@ Si iOS rechaza la firma, conserva el texto del error sin mostrar tu cuenta, los 
 
 ## Android y Lenovo
 
-1. Extrae el paquete y abre `Android/Dulcinea.apk` o `Android/Dulciclientes.apk`. Los APK de prueba tienen firma y requieren Android 8 o posterior y una vista web del sistema actualizada.
+1. Extrae el paquete y abre `Android/Dulcinea.apk` o `Android/Dulciclientes.apk`. Los dos APK se firmaron con la misma llave nueva para la primera instalación. Requieren Android 8 o posterior y una vista web del sistema actualizada.
 2. Comprueba el nombre y el origen del archivo. Sigue el instalador del sistema si tu dispositivo permite aplicaciones de prueba. Conserva las protecciones de Android. Si tu organización o Play Protect bloquean la instalación, utiliza el enlace web y revisa el mensaje con tu administrador.
 3. Si aparece un conflicto con una instalación anterior, verifica que hayas escogido el paquete correcto y que la firma sea compatible. Antes de considerar la desinstalación conserva una copia de los datos de demos locales. Las demos antiguas se guardaban en el dispositivo y sus movimientos no se transfieren automáticamente a AWS.
 
 ## Windows, macOS y Linux
 
 Los paquetes de escritorio abren la aplicación HTTPS con el navegador del sistema. La instalación no crea otra caja ni otra base de datos.
+
+Los instaladores de Windows registran **10.16.2026** y **Developed by dulcinea.dnd S.A.S & Ceege** como versión y editor. Para actualizar esos datos en un PC que ya tiene la aplicación, ejecuta el instalador nuevo. Esta identificación es independiente del certificado de firma de código de Windows.
 
 - **Windows de 64 bits**. Extrae la carpeta completa y abre `Windows/Instalar-Dulcinea.exe` o `Windows/Instalar-Dulciclientes.exe`. Instala para el usuario actual y abre el acceso del escritorio. El instalador contiene las versiones x64 y ARM64. Carece de firma comercial de Windows.
 - **macOS**. Extrae la carpeta en el Mac para que se conserven los permisos. El paquete `.app` incluye Intel y Apple Silicon. La compilación de prueba carece de notarización. Si macOS la bloquea, usa el acceso HTTPS.

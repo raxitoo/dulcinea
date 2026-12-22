@@ -1,6 +1,9 @@
 {
   "name": "Dulcinea",
   "short_name": "Dulcinea",
+  "description": "Caja de Adminea y Dulcipersonal · v10.16.2026 · Developed by dulcinea.dnd S.A.S & Ceege",
+  "version": "10.16.2026",
+  "lang": "es-CO",
   "display": "standalone",
   "start_url": "../",
   "scope": "../",

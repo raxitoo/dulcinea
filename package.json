@@ -1,6 +1,6 @@
 {
   "name": "dulcinea",
-  "version": "9.0.0",
+  "version": "10.16.2026",
   "private": true,
   "scripts": {
     "build": "node nube/estaticos.mjs && next build --webpack",

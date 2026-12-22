@@ -5,8 +5,14 @@ cp ../Dulcinea.html .
 trap 'rm -f Dulcinea.html icono_*.syso' EXIT
 export CGO_ENABLED=0 GOFLAGS="-buildvcs=false"
 go test .
+versionador=(go run github.com/josephspurrier/goversioninfo/cmd/goversioninfo@v1.5.0)
+if [[ -n "${GOVERSIONINFO:-}" ]]; then versionador=("$GOVERSIONINFO"); fi
 for cpu in amd64 arm64; do
- go run github.com/akavel/rsrc@v0.10.2 -arch "$cpu" -ico ../../Clientes/Iconos/Dulcinea.ico -o "icono_windows_${cpu}.syso"
+ flags=(-64)
+ if [ "$cpu" = arm64 ]; then flags+=(-arm); fi
+ "${versionador[@]}" "${flags[@]}" \
+   -icon ../Iconos/Dulcinea.ico -product-name Dulciclientes -internal-name Dulciclientes -original-name Dulciclientes.exe \
+   -description "Dulciclientes" -o "icono_windows_${cpu}.syso" ../../instalador/versioninfo.json
  win=../Dulciclientes.exe
  if [ "$cpu" = arm64 ]; then win=../Dulciclientes-ARM64.exe; fi
  GOOS=windows GOARCH=$cpu go build -trimpath -ldflags='-s -w -H windowsgui' -o "$win" .

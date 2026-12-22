@@ -51,7 +51,7 @@ async function servir(req,tx){
   if(path==='salud'){
    await revincular(q)
    await q('SELECT id FROM tienda WHERE id=1')
-   return json({ok:true,version:9})
+   return json({ok:true,version:'10.16.2026'})
   }
   if(!post&&path==='activar')return login(true,'',await estadoAlta(q))
   if(post&&path==='confirmar'){

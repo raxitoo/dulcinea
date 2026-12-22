@@ -584,7 +584,7 @@ function draw(animate=false) {
   const content=view.page==='fieles'?fielesPage():view.page==='pedidos'?ordersPage():view.page==='gastos'?expensesPage():view.page==='informes'?reports():view.page==='resumen'?summary():view.page==='card'?cardPage():view.page==='caja'?staff():listings();
   const prior=$('nav [aria-current]')?.offsetLeft;
   app.innerHTML=nav()+(data.admin?`<button class="calendarOrb" type="button" data-act="date" aria-label="Calendario de ventas" title="Calendario de ventas" aria-haspopup="dialog">${icon('calendar',24)}</button>`:'')+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${operationsBar()}${content}
-   <footer>${caja.demo?'Demostración con datos ficticios · Solo en esta pestaña':''}<span>© 2026 · Desarrollado por dulcinea.dnd · COP</span></footer></main>`;
+   <footer class="credito">${caja.demo?'Demostración con datos ficticios · Solo en esta pestaña':''}<firma-dn moneda></firma-dn></footer></main>`;
   app.setAttribute('aria-busy','false');
   glassNav(prior);
   if($('.plot'))watch.observe($('.plot'));
@@ -954,7 +954,7 @@ async function revisarApertura(){
 function profile(){
   dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('product','Agregar producto','plus')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · VIP y carta','bag'):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
   (caja.demo?action('role',data.admin?'Ver como personal':'Ver como administración','user')+(document.querySelector('meta[name="cliente-dulcinea"]')?action('connect','Conectar al servidor','lock'):'')+action('demo','Acerca de la demo','info'):
-    (data.admin&&data.apertura?action('revisarApertura','Reiniciar ventas','lock'):'')+action('logout','Cerrar sesión','exit'))+'</div>');
+    (data.admin&&data.apertura?action('revisarApertura','Reiniciar ventas','lock'):'')+action('logout','Cerrar sesión','exit'))+'</div><firma-dn></firma-dn>');
 }
 function demo(){
   dialog('Datos de demostración',`<p>Esta vista usa el catálogo inicial y ventas ficticias. Puedes probar los cambios en esta pestaña sin afectar la caja del negocio.</p><p class="muted">Al cerrar la pestaña o cambiar de día, la demostración vuelve al estado inicial.</p>${action('reset','Restablecer la demo','refresh')}`);

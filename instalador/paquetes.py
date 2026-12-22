@@ -70,17 +70,19 @@ def linux(src,name,admin,dst):
    put(D/'app/assets/OFL-Nunito.txt',root/'usr/share/doc'/pkg/'OFL-Nunito.txt')
    (root/'DEBIAN').mkdir()
    (root/'DEBIAN/control').write_text(f'''Package: {pkg}
-Version: 9.0.0-1
+Version: 10.16.2026-1
 Architecture: {arch}
 Section: utils
 Priority: optional
 Depends: xdg-utils
-Maintainer: Dulcinea <soporte@example.invalid>
+Maintainer: dulcinea.dnd S.A.S & Ceege <soporte@example.invalid>
 Description: {name} para {"el equipo" if admin else "clientes"} con acceso HTTPS al negocio
+ Developed by dulcinea.dnd S.A.S & Ceege
 ''')
    menu=root/'usr/share/applications';menu.mkdir(parents=True)
    (menu/(pkg+'.desktop')).write_text(f'''[Desktop Entry]
 Name={name}
+Comment=Developed by dulcinea.dnd S.A.S & Ceege · v10.16.2026
 Exec=/usr/bin/{pkg}
 Terminal=false
 Icon={pkg}
@@ -96,15 +98,19 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  dst=out/('Administracion-y-Personal' if admin else 'Clientes')
  html=(src/'Dulcinea.html').read_bytes()
  assert all(t.encode() in html for t in ['https://dulcinea.amplify.app/' if admin else 'https://dulciclientes.amplify.app/','location.replace('])
+ assert b'10.16.2026' in html and b'dulcinea.dnd S.A.S &amp; Ceege' in html
  assert not any(t.encode() in html for t in ['↗','→','@gmail.com','"stock": 200','"cost": 90000'])
  for ext,subdir,target,member in [('.ipa','iPhone-iPad/Requiere-firma','iPhone-iPad-Requiere-firma','Payload/Dulcinea.app/index.html'),('.apk','Android','Android','assets/index.html')]:
   path=src/('iOS' if ext=='.ipa' else '.')/(name+('-para-firmar' if ext=='.ipa' else '')+ext)
   with zipfile.ZipFile(path) as z:
    assert z.testzip()==None and z.read(member)==html
    if ext=='.ipa':
-    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleVersion']=='900'
+    assert plistlib.loads(z.read('Payload/Dulcinea.app/Info.plist'))['CFBundleShortVersionString']=='10.16.2026'
    else:
-    run(b/'android/android-15/apksigner','verify',path);run(b/'android/android-15/zipalign','-c','-p','4',path)
+    tools=Path(os.environ.get('TOOLS',b/'android/android-15'))
+    run(tools/'apksigner','verify',path)
+    run(tools/'zipalign','-c','-p','4',path)
+    assert b"versionName='10.16.2026'" in run(tools/'aapt','dump','badging',path)
   put(path,dst/target/path.name)
  for cpu in ('amd64','arm64'):
   for q in (src/('Mac-'+cpu)/(name+'.app')/'Contents/MacOS'/name,src/('Linux-'+cpu)/name, src/(name+('-ARM64' if cpu=='arm64' else '')+'.exe')):
@@ -114,7 +120,7 @@ for name,f,admin in [('Dulcinea','Administracion',True),('Dulciclientes','Dulcic
  mac_universal(src,name,dst/'macOS')
  win(src,name,admin,dst/'Windows')
  print(f, 'OK · APK, IPA para firmar, macOS universal, Windows x64 y ARM64, DEB amd64 y arm64.',flush=True)
-pack=out.parent/'V9.zip'
+pack=out.parent/'Dulcinea-10.16.2026.zip'
 with zipfile.ZipFile(pack,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  for path in sorted(out.rglob('*')):
   if path.is_file():

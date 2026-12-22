@@ -41,16 +41,17 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
   assert.equal(portada.match(/<button/g)?.length,1)
   assert.match(portada,/aria-label="Entrar a la carta"/)
   assert.doesNotMatch(portada,/Toca |get started|perfil=|<nav/i)
+  assert(contenido.includes('<firma-dn>')&&contenido.includes('/assets/firma.js'))
   assert.match(contenido,/src="\/assets\/movimiento\.js"/)
   assert(contenido.includes('href="/carta/carta.css"'))
   assert(contenido.includes('src="/carta/carta.js"'))
  }
  await otro('/datos',null,401)
- assert.equal((await cliente('/salud')).ok,true)
+ assert.deepEqual(await cliente('/salud'),{ok:true,version:'10.16.2026'})
  const lobby=await jefe('/')
  assert(lobby.includes('perfil=admin')&&lobby.includes('perfil=personal')&&!lobby.includes('/carta'))
  const intro=html=>{
-  for(const asset of ['ondas.js','intro.css','movimiento.js'])assert(html.includes('/assets/'+asset))
+  for(const asset of ['ondas.js','intro.css','movimiento.js','firma.css','firma.js'])assert(html.includes('/assets/'+asset))
   assert(!html.includes('Omitir'))
  }
  intro(lobby)
@@ -442,4 +443,34 @@ test('Enlace de administración y siete usuarios con contraseña de primer uso',
    await otro('/salud')
    assert((await rev('/datos')).admin)
  }finally{delete process.env.DUL_REVINCULAR}
+})
+
+
+test('Firma, versión e identidad de los accesos instalables', async ()=>{
+ const version=JSON.parse(await readFile('package.json','utf8')).version
+ const firma='Developed by dulcinea.dnd S.A.S & Ceege'
+ assert.equal(version,'10.16.2026')
+ for(const dir of ['app/assets','app/carta','carta-publica/public/carta']){
+  const manifest=JSON.parse(await readFile(dir+'/app.webmanifest','utf8'))
+  assert.equal(manifest.version,version)
+  assert(manifest.description.includes(firma))
+ }
+ for(const asset of ['firma.js','firma.css','ceege.svg']){
+  const original=await readFile('app/assets/'+asset,'utf8')
+  assert.equal(await readFile('carta-publica/public/assets/'+asset,'utf8'),original)
+  if(asset==='ceege.svg'){
+   assert.match(original,/<path /)
+   assert.doesNotMatch(original,/<image|<rect|data:image/)
+  }
+ }
+ for(const dir of ['Clientes','Dulciclientes']){
+  const android=await readFile(dir+'/Android/AndroidManifest.xml','utf8')
+  assert(android.includes('versionName="'+version+'"')&&android.includes(firma.replace('&','&amp;')))
+  for(const plat of ['iOS','Escritorio']){
+   const apple=await readFile(dir+'/'+plat+'/Info.plist','utf8')
+   assert(apple.includes('<string>'+version+'</string>')&&apple.includes(firma.replace('&','&amp;')))
+  }
+ }
+ const windows=await readFile('instalador/demo.nsi','utf8')
+ assert(windows.includes(firma)&&windows.includes(version)&&windows.includes('"DisplayVersion"')&&windows.includes('"Publisher"'))
 })

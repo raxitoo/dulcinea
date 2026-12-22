@@ -1,6 +1,8 @@
 {
   "name": "Dulciclientes",
   "short_name": "Dulciclientes",
+  "description": "Carta y pedidos de Dulciclientes · v10.16.2026 · Developed by dulcinea.dnd S.A.S & Ceege",
+  "version": "10.16.2026",
   "id": "/carta/",
   "start_url": "/carta/",
   "scope": "/carta/",

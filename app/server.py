@@ -85,8 +85,12 @@ def layout(title,body):
     <meta name="theme-color" content="#0c0b0e"><meta name="color-scheme" content="dark">
     <link rel=stylesheet href="/assets/app.css"><link rel="stylesheet" href="/assets/cristal.css"><link rel=icon href="/assets/monograma.png">
     <link rel="preload" href="/assets/monograma.png" as="image"><link rel="preload" href="/assets/logo.png" as="image">
-    <title>Dulcinea</title><link rel="manifest" href="/assets/app.webmanifest"><link rel="apple-touch-icon" href="/assets/monograma-fucsia.png"><script defer src="/assets/movimiento.js"></script><script defer src="/assets/acceso.js"></script></head>
-    <body class="auth"><main>{body}</main></body></html>"""
+    <title>Dulcinea</title><link rel="manifest" href="/assets/app.webmanifest"><link rel="apple-touch-icon" href="/assets/monograma-fucsia.png"><script defer src="/assets/movimiento.js"></script><script defer src="/assets/acceso.js"></script><meta name="author" content="Developed by dulcinea.dnd S.A.S &amp; Ceege">
+  <meta name="application-version" content="10.16.2026">
+  <link rel="stylesheet" href="/assets/firma.css">
+  <script defer src="/assets/firma.js"></script>
+</head>
+    <body class="auth"><main>{body}<firma-dn></firma-dn></main></body></html>"""
 
 class Invalid(ValueError): pass
 def num(p,key,minimum=0):
@@ -158,6 +162,7 @@ ASSETS={
     '11.png':'image/png','logo.png':'image/png','monograma.png':'image/png','carga.gif':'image/gif','app.css':'text/css; charset=utf-8',
     'movimiento.js':'text/javascript; charset=utf-8','acceso.js':'text/javascript; charset=utf-8','app.js':'text/javascript; charset=utf-8',
     'model.js':'text/javascript; charset=utf-8','conexion.js':'text/javascript; charset=utf-8',
+    'firma.css':'text/css; charset=utf-8','firma.js':'text/javascript; charset=utf-8','ceege.svg':'image/svg+xml',
     'tarjeta.svg':'image/svg+xml','Nunito-300.ttf':'font/ttf','Nunito-400.ttf':'font/ttf','Nunito-700.ttf':'font/ttf',
     'monograma-fucsia.png':'image/png'
 }

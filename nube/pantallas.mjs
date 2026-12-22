@@ -15,9 +15,13 @@ export function marco(interior,status=200){
  <link rel="icon" href="/assets/192.png">
  <link rel="stylesheet" href="/assets/intro.css"><script src="/assets/ondas.js" data-acceso defer></script>
  <script src="/assets/movimiento.js" defer></script><script src="/assets/acceso.js" defer></script>
- </head><body class="auth"><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
+ <meta name="author" content="Developed by dulcinea.dnd S.A.S &amp; Ceege">
+  <meta name="application-version" content="10.16.2026">
+  <link rel="stylesheet" href="/assets/firma.css">
+  <script defer src="/assets/firma.js"></script>
+</head><body class="auth"><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
  ${interior}
-</section></main></body></html>`,status)
+</section><firma-dn></firma-dn></main></body></html>`,status)
 }
 export const noDisponible=()=>marco('<h1>Caja en pausa</h1><p>La caja no logró conectarse a la base de datos. Revisa el estado de producción en Amplify y vuelve a intentarlo.</p><a href="/">Reintentar</a>',503)
 const correo='<label>Correo electrónico<input type="email" name="email" required autocomplete="username" autocapitalize="none"></label>'

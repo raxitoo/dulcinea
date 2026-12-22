@@ -8,7 +8,7 @@ out.mkdir(exist_ok=True)
 def embed(name):
     f=base/name.removeprefix('/') if name.startswith('/') else src/name
     if name.startswith('/assets/'):f=base/'app'/name[1:]
-    typ={'.jpg':'image/jpeg','.png':'image/png','.ttf':'font/ttf'}[f.suffix]
+    typ={'.jpg':'image/jpeg','.png':'image/png','.ttf':'font/ttf','.svg':'image/svg+xml'}[f.suffix]
     return 'data:'+typ+';base64,'+base64.b64encode(f.read_bytes()).decode()
 products=[]
 for i,p in enumerate(json.loads((base/'app/catalogo.json').read_text(encoding='utf8')),1):
@@ -22,6 +22,9 @@ html=html.replace('<link rel="stylesheet" href="carta.css">','<style>'+style+'</
 html=html.replace('<link rel="stylesheet" href="/assets/cristal.css">','<style>'+(base/'app/assets/cristal.css').read_text(encoding='utf8')+'</style>').replace('<script src="/assets/dulce.js"></script>','<script>'+(base/'app/assets/dulce.js').read_text(encoding='utf8')+'</script>')
 def recurso(n):
     return (base/'app/assets'/n).read_text(encoding='utf8')
+firma=recurso('firma.css').replace('url(ceege.svg)','url('+embed('/assets/ceege.svg')+')')
+html=html.replace('<link rel="stylesheet" href="/assets/firma.css">','<style>'+firma+'</style>')
+html=html.replace('<script defer src="/assets/firma.js"></script>','<script>'+recurso('firma.js')+'</script>')
 fuentes={k:embed('/assets/'+k+'.png') for k in ('monograma','logo','Dulcinea')}
 animacion=recurso('movimiento.js').replace("'assets/'+name+'.png'",'('+json.dumps(fuentes)+')[name]').replace("location.protocol==='file:'||!portada?file:'/'+file","file")
 html=html.replace('<link rel="stylesheet" href="/assets/intro.css">','<style>'+recurso('intro.css')+'</style>')
