@@ -12,6 +12,14 @@ Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La ver
 
 Los importes están en pesos colombianos. El calendario usa UTC−5. Una venta se contabiliza al confirmar la entrega. Los medios de pago y los QR registran la forma de cobro. El operador verifica el ingreso con su proveedor. La tarjeta es una vista de la caja.
 
+## Nueva venta
+
+En **Ventas** de Adminea o **Caja** de Dulcipersonal, abre **Nueva venta**. Escribe en la lupa o despliega el catálogo. Puedes buscar por nombre o categoría sin tildes. Toca un producto para agregarlo. En peceras y granizados, elige los adicionales que quieras y pulsa **Agregar al carrito**. Puedes combinar la misma bebida con distintas preparaciones.
+
+Ajusta las unidades con los botones o escribe la cantidad. La papelera retira el producto. Verifica la fecha, el medio de pago y el total antes de pulsar **Guardar venta**. Los productos se registran juntos. Si eliges **Fiado**, escribe el nombre una sola vez. Si falta inventario o cambió un precio, la caja rechaza la venta completa.
+
+En el historial, abre la venta para consultar el detalle y toca el producto para corregir su cantidad. Cero anula esa línea. El saldo del fiado se actualiza con el total de los demás productos y no puede quedar por debajo de los abonos.
+
 ## Accesos separados
 
 En la portada de Dulcinea el sombrero de capitán identifica a Administración y el garfio a Personal. Mientras la sesión sea válida abre el panel asignado. En Wallet, administración puede registrar celulares con permiso del titular y consultar los fiados pagados en el historial. Desde el perfil se configura el teléfono público para solicitudes VIP.

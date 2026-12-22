@@ -13,12 +13,13 @@ export function verificarExtra(p,e){
  const tag={Granizados:'Granizado',Peceras:'Pecera'}[p.category]
  exigir(tag&&e.category==='Adicionales'&&e.name.endsWith(' · '+tag)&&e.price>0,'El adicional no corresponde a la bebida.')
 }
-export async function registrar(q,{actor,day,clock,req,prod,qty,price,payment,name,order=null}){
+export async function registrar(q,{actor,day,clock,req,prod,qty,price,payment,name,order=null,ticket=null}){
  exigir((price>0||(price===0&&order&&prod.category==='Granizados'))&&price*qty<=1e9,'Revisa precio y cantidad.')
  const ok=await q('UPDATE productos SET stock=stock-(1-free)*$1,version=version+1 WHERE id=$2 AND (free=1 OR stock>=$1) RETURNING id',qty,prod.id)
  exigir(ok.length,'Existencias insuficientes.')
- await q(`INSERT INTO ventas(day,clock,product,name,price,qty,cost,ref,payment,actor,request,weborder)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,day,clock,prod.id,name,price,qty,prod.cost,prod.ref,payment,actor,req,order)
+ const [fila]=await q(`INSERT INTO ventas(day,clock,product,name,price,qty,cost,ref,payment,actor,request,weborder,ticket)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,day,clock,prod.id,name,price,qty,prod.cost,prod.ref,payment,actor,req,order,ticket)
+ return fila.id
 }
 export async function cliente(q,op,p,guest,day,clock){
  if(op==='pedido'){

@@ -29,6 +29,14 @@ El sitio **dulciclientes** usa el directorio raíz `carta-publica` de la misma r
 
 ## 3. Preparar la apertura
 
+### Puesta a cero de las ventas anteriores al carrito
+
+Actualizar la aplicación no borra movimientos. La migración registra los límites de ventas y pedidos en la caja existente. Si había movimientos, **Adminea → Mi cuenta → Reiniciar ventas** permite revisar los totales y efectuar una única limpieza. Es irreversible. La aplicación no genera una copia. Escribe **REINICIAR** y usa un código de Google Authenticator distinto del utilizado para entrar. Una vez completada, la opción desaparece.
+
+Se devuelven las unidades efectivamente vendidas de productos con control de inventario. Se eliminan las ventas anteriores, los fiados vinculados con sus abonos y los pedidos anteriores con sus canjes. Los pedidos antiguos entregados después de la actualización se mantienen con su venta. Se conservan los giros sin canje, los gastos, los fiados independientes, el catálogo, los clientes, las cuentas y los ajustes. Ninguna venta nueva entra en el reinicio.
+
+### Revisión antes de vender
+
 - En **Inventario**, pulsa **Agregar producto**. Elige una sección de la carta, indica precio y existencias, o venta bajo pedido. Oculto conserva la referencia solo en caja.
 - En **Dulciclientes · VIP y carta** escribe el WhatsApp del negocio. El número será público. El botón VIP prepara una solicitud de reserva con hora de Colombia para que el cliente la envíe. La reserva depende de la confirmación de la barra.
 - **Inventario** reúne 40 referencias iniciales. Una instalación nueva comienza con cantidades y costos en cero. Compáralos con el conteo de tu negocio y las facturas. Una referencia con precio de venta en cero solo aparece en administración. Los granizados y las peceras están siempre disponibles. En los demás productos, revisa las unidades, la presentación y el origen de cada costo antes de usar los márgenes.

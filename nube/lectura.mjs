@@ -28,18 +28,19 @@ export async function caja(q,user,seleccion,today){
  }
  orders.push(...(await q(`SELECT * FROM pedidos WHERE day=$1 AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day)).map(pedido))
  datos.products=await q('SELECT * FROM productos ORDER BY name')
- const [config]=await q('SELECT dominio_personal FROM tienda WHERE id=1')
+ const [config]=await q('SELECT dominio_personal,EXISTS(SELECT 1 FROM apertura_caja) AS apertura FROM tienda WHERE id=1')
+ datos.apertura=config.apertura
  datos.directo=!!config.dominio_personal
  datos.domain=config.dominio_personal||dominio()
  datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
  datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
  datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados ORDER BY id DESC')
- datos.sales=await q('SELECT id,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
+ datos.sales=await q('SELECT id,COALESCE(ticket,id) AS ticket,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
  const rango=[margen(-65),margen(31)]
  datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)
  datos.movement=await q('SELECT day,product,sum(qty)::float8 units,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day,product',...rango)
- datos.totals=await q('SELECT day,sum(qty)::float8 units,count(*)::integer entries,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day ORDER BY day',...rango)
+ datos.totals=await q('SELECT day,sum(qty)::float8 units,count(DISTINCT COALESCE(ticket,id))::integer entries,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day ORDER BY day',...rango)
  datos.lastOut=Object.fromEntries((await q('SELECT product,max(day) salida FROM ventas WHERE qty>0 AND day<=$1 GROUP BY product',day>today?today:day)).map(r=>[r.product,r.salida]))
  return datos
 }

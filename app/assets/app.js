@@ -11,6 +11,9 @@ if(typeof modal.showModal!=='function'){
 }
 
 const paths={
+  cart:'M2 3h3l3 13h11l3-10H6m4 14a1 1 0 1 1-2 0 1 1 0 0 1 2 0m10 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+  down:'m6 9 6 6 6-6',
+  trash:'M3 6h18m-12 0V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7',
   home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z',
   grid:'M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm11 0h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Zm11 0h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z',
   sales:'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21ZM9 7h6m-6 4h6m-6 4h3',
@@ -294,11 +297,37 @@ function chip(){
 }
 
 
+const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// Las vistas de ventas muestran un comprobante. El desglose y los importes usan las líneas.
+function receipts(){
+  const groups=new Map();
+  for(const line of data.sales){
+    const id=line.ticket??line.id;
+    if(!groups.has(id))groups.set(id,{id,clock:line.clock,payment:line.payment,lines:[],qty:0,total:0});
+    const r=groups.get(id);
+    r.lines.push(line);r.qty+=line.qty;r.total+=line.qty*line.price;
+  }
+  return [...groups.values()].map(r=>{
+    r.lines.reverse();
+    r.name=r.lines.map(l=>l.name).join(' · ');
+    return r;
+  });
+}
+function openReceipt(id){
+  const s=receipts().find(r=>r.id===id);
+  if(s.lines.length===1)return correction(s.lines[0]);
+  dialog('Venta #'+s.id,`<p class="muted">${dateText(s.lines[0].day)} · ${esc(s.payment)} · ${esc(s.lines[0].actor||'Demo')}</p>
+   <div class="receiptLines">${s.lines.map(l=>`<button type="button" data-act="editLine" data-id="${l.id}"><span>${esc(l.name)}<small>${l.qty?num(l.qty)+' × '+money(l.price):'Anulada'}</small></span><b>${money(l.qty*l.price)}</b>${icon('edit',16)}</button>`).join('')}</div>
+   <div class="section-top"><b>Total</b><strong>${money(s.total)}</strong></div>`);
+}
 function saleLine(s) {
+  const many=s.lines.length>1;
+  const label=many?'Venta #'+s.id:s.name;
+  const detail=many?`<small class="saleSummary">${esc(s.name)}</small>`:'';
   return `<button type="button" class="line sales-line" data-act="editSale" data-id="${s.id}">
-    <span class="product-name">${productIcon(s.name)}<span>${esc(s.name)}<small class="method">${esc(s.payment||'Sin medio')}</small>${s.qty?'':' <span class="inactive">Anulada</span>'}</span></span>
+    <span class="product-name">${many?titleIcon('cart'):productIcon(s.name)}<span>${esc(label)}${detail}<small class="method">${esc(s.payment||'Sin medio')}</small>${s.qty?'':' <span class="inactive">Anulada</span>'}</span></span>
     <span class="dim">${s.clock?esc(s.clock):'Sin hora'}</span><span>${num(s.qty)} ud${s.qty===1?'':'s'}.</span>
-    <b>${money(s.qty*s.price)}</b><span class="more">${icon('more',19)}</span>
+    <b>${money(s.total)}</b><span class="more">${icon('more',19)}</span>
   </button>`;
 }
 function salesList(rows) {
@@ -308,7 +337,7 @@ function empty(text,button='') {
   return `<div class="empty">${icon('sales',28)}<p>${text}</p>${button}</div>`;
 }
 function recent() {
-  const rows=data.sales.slice(0,5);
+  const rows=receipts().slice(0,5);
   return `<section class="panel records"><div class="section-top"><h2>Últimas ventas</h2><button class="text-link" data-page="ventas">Ver todas</button></div>
     ${rows.length?salesList(rows):empty('Todavía no hay ventas en esta fecha.',action('sale','Nueva venta','plus'))}
    </section>`;
@@ -351,7 +380,7 @@ function cardPage() {
    </div>
    <div class="stack card-main">
    <section class="panel records"><div class="section-top"><h2>${day?'Ventas del día':'Detalle por día'}</h2><span class="muted">COP</span></div>
-   ${day?(data.sales.length?salesList(data.sales):empty('Sin ventas registradas.')):daily.length?
+   ${day?(data.sales.length?salesList(receipts()):empty('Sin ventas registradas.')):daily.length?
     `<div class="line period-line headings"><span>Fecha</span><span>Ventas</span><span>Unidades</span><span>Total</span></div>`+daily.map(r=>`<button class="line period-line" data-act="lookup" data-date="${r.day}"><span>${dateLabel(r.day)} ${months[Number(r.day.slice(5,7))-1]}</span><span>${num(r.entries)}</span><span>${num(r.units)}</span><b>${money(r.amount)}</b></button>`).join('')
    :empty('Sin ventas registradas en este periodo.')}
    </section></div></div>`;
@@ -366,8 +395,7 @@ function filterRow() {
 }
 function filteredList(){
   const tab=view.page,filter=view.filter;
-  const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const rows=({ventas:data.sales,inventario:data.products,cartera:data.debts})[tab].filter(r=>{
+  const rows=(tab==="ventas"?receipts():tab==="inventario"?data.products:data.debts).filter(r=>{
     if(!normalize(r.name).includes(normalize(view.query.trim())))return false;
     if(tab==='cartera')return filter==='paid'?r.paid>=r.amount:r.paid<r.amount;
     if(filter==='all')return true;
@@ -637,42 +665,180 @@ function nonce(){
   return hidden('request',Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join(''));
 }
 function saleDialog(){
-  const items=data.products.filter(p=>p.price&&(p.free||p.stock>0));
+  const items=data.products.filter(p=>p.price>0&&(p.free||p.stock>0));
   if(!items.length)return dialog('Nueva venta',empty(data.admin?'Primero añade un producto con existencias.':'Pide a administración que cargue productos con existencias.',data.admin?action('product','Agregar producto','plus','primary'):''));
+  const products=new Map(items.map(p=>[p.id,p]));
   const bowls=items.filter(p=>p.category==='Peceras').sort((a,b)=>a.price-b.price);
-  const quick=bowls.length?'<div class="bowlPick"><small>Peceras</small><div>'+bowls.map(p=>`<button type="button" data-act="bowl" data-id="${p.id}"><span>${esc(p.name.split(' · ')[0])}</span><b>${money(p.price)}</b></button>`).join('')+'</div></div>':'';
-  dialog('Nueva venta',form('sale' ,nonce()+(data.admin?dateField():hidden('day',data.today))+quick+`<label>Producto<span class="select"><select name="id" required>${items.map(p=>`<option value="${p.id}">${esc(p.name)} · ${money(p.price)}</option>`).join('')}</select></span></label>
-   <div id="saleExtras" hidden></div><input type="hidden" name="extras" value="[]"><div class="section-top"><label for="qty">Unidades</label><div class="stepper">${tool('subtract','minus','Quitar una unidad')}<input type="number" name="qty" id="qty" value="1" min="1" inputmode="numeric" required>${tool('add','plus','Añadir una unidad')}</div></div>
-   <label>Medio de pago<select name="payment">${['Efectivo','Tarjeta','Nequi','Llave Bre-B','PayPal','Fiado'].map(t=>'<option>'+t+'</option>').join('')}</select></label>
-   <div id="payQR" hidden></div><label id="customer" hidden>Dulcideudor · ¿A quién se le fía?<input maxlength="100" name="name" disabled></label>
-   <small class="muted">Registra el pago después de verificarlo. Fiado crea la deuda automáticamente.</small>
-   <input type="hidden" name="quoted"><div class="sale-total"></div>`,'Guardar venta'));
-  updateSale();
-}
-function updateSale(){
-  const f=$('form[data-type=sale]',modal);
-  if(!f)return;
-  const p=data.products.find(p=>p.id===Number(f.elements.id.value));
-  f.querySelectorAll('[data-act="bowl"]').forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.id)===p.id));
-  const area=$('#saleExtras',f);
-  const tag=({Peceras:'Pecera',Granizados:'Granizado'})[p.category];
-  const choices=tag?data.products.filter(q=>q.category==='Adicionales'&&q.price&&q.free&&q.name.endsWith(' · '+tag)):[];
-  if(area.dataset.for!==String(p.id)){
-    area.hidden=!choices.length;area.dataset.for=p.id;
-    area.innerHTML=choices.length?'<small class="muted">Adicionales por bebida</small>'+choices.map(q=>`<label class="tick"><input type="checkbox" value="${q.id}"><span>${esc(q.name.split(' · ')[0])}</span><b>+${money(q.price)}</b></label>`).join(''):'';
+  const quick=bowls.length?'<div class="bowlPick"><small>Peceras</small><div>'+bowls.map(p=>`<button type="button" data-pick="${p.id}"><span>${esc(p.name.split(' · ')[0])}</span><b>${money(p.price)}</b></button>`).join('')+'</div></div>':'';
+  dialog('Nueva venta',`<form data-type="sale">
+    ${nonce()}${hidden('cart','[]')}${hidden('total',0)}
+    <div class="salePicker">
+     <div class="search saleSearch">
+      ${icon('search',20)}<input type="search" id="saleQuery" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar producto" aria-label="Buscar producto para agregar" aria-controls="saleResults">
+      <button type="button" id="browse" aria-label="Ver productos" aria-controls="saleResults" aria-expanded="false">${icon('down')}</button>
+     </div>
+     <div id="saleResults" hidden></div>
+     ${quick}
+     <div id="saleExtras" hidden></div>
+    </div>
+    <div class="basket">
+     <div class="section-top"><h3>${icon('cart',21)} Carrito</h3><span id="saleCount" aria-live="polite"></span></div>
+     <div id="saleLines"></div>
+    </div>
+    <div class="saleFields">
+      ${data.admin?dateField():hidden('day',data.today)}
+      <label>Medio de pago<select name="payment">${[...paymentMethods,'Fiado'].map(t=>'<option>'+t+'</option>').join('')}</select></label>
+    </div>
+    <div id="payQR" hidden></div>
+    <label id="customer" hidden>¿A quién se le fía?<input maxlength="100" name="name" autocomplete="off" disabled></label>
+    <small class="muted" id="saleHint"></small>
+    <p class="warning" role="alert" hidden></p>
+    <div class="checkout"><div><span>Total</span><strong aria-live="polite"></strong></div><button type="submit" class="primary" disabled>${icon('check',18)} Guardar venta</button></div>
+   </form>`);
+  const f=$('form[data-type=sale]',modal),query=$('#saleQuery',f),results=$('#saleResults',f);
+  const area=$('#saleExtras',f),shortcuts=$('.bowlPick',f),browse=$('#browse',f),lines=$('#saleLines',f);
+  const warning=$('.warning',f),submit=$('[type=submit]',f);
+  const cart=[];
+  let pending=null;
+  function available(p){
+    return p.free?Infinity:p.stock-cart.reduce((n,l)=>n+(l.id===p.id?l.qty:0),0);
   }
-  const selected=[...area.querySelectorAll('input:checked')].map(x=>+x.value);
-  const unit=choices.reduce((t,q)=>t+(selected.includes(q.id)?q.price:0),p.price);
-  f.elements.extras.value=JSON.stringify(selected);
-  f.elements.quoted.value=unit;const max=p.free?Math.floor(1000000000/unit):p.stock;
-  f.elements.qty.max=max;
-  const credit=f.elements.payment.value==='Fiado';
-  const qr=$('#payQR');qr.innerHTML=qrMarkup(f.elements.payment.value);qr.hidden=!qr.innerHTML;
-  $('#customer').hidden=!credit;f.elements.namedItem('name').disabled=!credit;f.elements.namedItem('name').required=credit;
-  const qty=Number(f.elements.qty.value);
-  $('[data-act="add"]',f).disabled=qty>=max;
-  $('[data-act="subtract"]',f).disabled=qty<=1;
-  $('.sale-total',f).innerHTML=`<span class="muted">${productIcon(p.name)} ${p.free?'Siempre disponible':num(p.stock)+' disponibles'}</span><div class="section-top"><span>Total</span><strong>${money(Math.max(0,qty)*unit)}</strong></div>`;
+  function notice(msg){
+    warning.textContent=msg;warning.hidden=false;
+    warning.scrollIntoView({block:'nearest'});
+  }
+  function ready(){
+    submit.disabled=submitting||!cart.length||!!pending||!results.hidden;
+  }
+  function showResults(open){
+    results.hidden=!open;
+    if(shortcuts)shortcuts.hidden=open||!!pending;
+    browse.setAttribute('aria-expanded',open);
+    browse.setAttribute('aria-label',open?'Cerrar búsqueda':'Ver productos');
+    ready();
+    if(!open){query.value='';query.blur();results.replaceChildren();return}
+    const words=normalize(query.value.trim()).split(/\s+/);
+    const matches=items.filter(p=>words.every(word=>normalize(p.name+' '+p.category).includes(word)));
+    results.innerHTML=matches.map(p=>{
+      const left=available(p);
+      return `<button type="button" data-pick="${p.id}" ${left?'':'disabled'}>
+       ${productIcon(p.name)}<span>${esc(p.name)}<small>${p.free?'Siempre disponible':left?num(left)+' disponibles':'Todo en el carrito'}</small></span>
+       <b>${money(p.price)}</b>${icon(left?'plus':'check',17)}</button>`;
+    }).join('')||'<p role="status">Sin coincidencias. Prueba con otro nombre.</p>';
+    results.scrollTop=0;
+  }
+  function payment(){
+    const method=f.elements.payment.value,credit=method==='Fiado',qr=$('#payQR',f);
+    $('.checkout span',f).textContent='Total · '+method;
+    qr.innerHTML=qrMarkup(method);qr.hidden=!qr.innerHTML;
+    $('#customer',f).hidden=!credit;
+    f.elements.namedItem('name').disabled=!credit;f.elements.namedItem('name').required=credit;
+    $('#saleHint',f).textContent=credit?'Se creará un solo fiado por el total.':'Verifica el pago antes de guardar la venta.';
+  }
+  function totals(){
+    const count=cart.reduce((n,l)=>n+l.qty,0);
+    $('#saleCount',f).textContent=num(count)+(count===1?' unidad':' unidades');
+    const total=cart.reduce((n,l)=>n+l.qty*l.quoted,0);
+    f.elements.total.value=total;
+    f.elements.cart.value=JSON.stringify(cart);
+    $('.checkout strong',f).textContent=money(total);
+    ready();
+  }
+  function lineName(l){
+    return products.get(l.id).name+l.extras.map(id=>' + '+products.get(id).name.split(' · ')[0]).join('');
+  }
+  function render(){
+    warning.hidden=true;
+    lines.innerHTML=cart.map((l,i)=>{
+      const p=products.get(l.id),label=esc(lineName(l)),max=Math.min(l.qty+available(p),Math.floor(1e9/l.quoted));
+      return `<div class="saleItem" data-index="${i}">
+       <div class="saleCaption"><b>${label}</b>${tool('removeLine','trash','Quitar '+label)}</div>
+       <div class="saleAmounts"><div class="stepper">
+        ${tool('lessLine','minus','Restar una unidad de '+label,l.qty<=1?'disabled':'')}
+        <input type="number" inputmode="numeric" required min="1" max="${max}" value="${l.qty}" aria-label="Unidades de ${label}">
+        ${tool('moreLine','plus','Sumar una unidad de '+label,l.qty>=max?'disabled':'')}
+       </div><span><strong>${money(l.qty*l.quoted)}</strong><small>${money(l.quoted)} c/u</small></span></div>
+      </div>`;
+    }).join('')||'<p class="muted">Busca un producto para agregarlo al carrito.</p>';
+    totals();
+  }
+  function closeExtras(){
+    pending=null;area.hidden=true;area.innerHTML='';
+    query.disabled=false;browse.disabled=false;
+    if(shortcuts)shortcuts.hidden=false;
+    ready();
+  }
+  function add(p,extras=[]){
+    const quoted=extras.reduce((sum,id)=>sum+products.get(id).price,p.price);
+    if(available(p)<1)return notice('No quedan más unidades de este producto.');
+    const invalid=lines.querySelector('input:invalid');
+    if(invalid){showResults(false);invalid.reportValidity();return}
+    if(+f.elements.total.value+quoted>1e9)return notice('Divide la venta en dos operaciones.');
+    const same=cart.find(l=>l.id===p.id&&l.extras.join()===extras.join());
+    if(same)same.qty++;
+    else if(cart.length>=50)return notice('El carrito admite hasta 50 líneas.');
+    else cart.unshift({id:p.id,qty:1,extras,quoted});
+    closeExtras();render();
+  }
+  function pick(p){
+    showResults(false);
+    const tag=({Peceras:'Pecera',Granizados:'Granizado'})[p.category];
+    const choices=tag?items.filter(q=>q.category==='Adicionales'&&q.free&&q.name.endsWith(' · '+tag)):[];
+    if(!choices.length)return add(p);
+    pending=p;area.hidden=false;
+    if(shortcuts)shortcuts.hidden=true;
+    warning.hidden=true;
+    query.disabled=true;browse.disabled=true;
+    area.innerHTML=`<div class="section-top"><b>${esc(p.name)}</b>${tool('cancelExtra','close','Cancelar producto')}</div>
+      <small class="muted">Adicionales por bebida · Opcional</small>`+
+      choices.map(q=>`<label class="tick"><input type="checkbox" value="${q.id}"><span>${esc(q.name.split(' · ')[0])}</span><b>+${money(q.price)}</b></label>`).join('')+
+      action('addExtra','Agregar al carrito · '+money(p.price),'cart','subtle');
+    ready();
+  }
+  const extras=()=>[...area.querySelectorAll('input:checked')].map(x=>+x.value);
+  query.onfocus=query.oninput=()=>showResults(true);
+  query.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('button:enabled',results)?.click()}
+    if(e.key==='Escape'&&!results.hidden){e.preventDefault();showResults(false)}
+  };
+  browse.onclick=()=>showResults(results.hidden);
+  f.elements.payment.onchange=payment;
+  area.onchange=()=>{
+    const unit=extras().reduce((sum,id)=>sum+products.get(id).price,pending.price);
+    $('[data-act=addExtra]',area).innerHTML=icon('cart',19)+'Agregar al carrito · '+money(unit);
+  };
+  f.addEventListener('click',e=>{
+    if(submitting)return;
+    const b=e.target.closest('button');
+    if(b?.dataset.pick)return pick(products.get(+b.dataset.pick));
+    if(!e.target.closest('.salePicker')&&!results.hidden)showResults(false);
+    if(!b||b.disabled)return;
+    if(b.dataset.act==='addExtra')return add(pending,extras());
+    if(b.dataset.act==='cancelExtra')return closeExtras();
+    const row=b.closest('.saleItem');
+    if(!row)return;
+    const i=+row.dataset.index;
+    if(b.dataset.act==='removeLine'){cart.splice(i,1);render();return}
+    const input=$('input',row);
+    if(b.dataset.act==='moreLine')input.stepUp();else input.stepDown();
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  lines.oninput=e=>{
+    const field=e.target,row=field.closest('.saleItem'),l=cart[+row.dataset.index];
+    const qty=field.valueAsNumber;
+    field.setCustomValidity('');
+    if(!field.validity.valid){field.setCustomValidity('Indica de 1 a '+num(+field.max)+' unidades.');return}
+    if(+f.elements.total.value+(qty-l.qty)*l.quoted>1e9){field.setCustomValidity('Divide la venta en dos operaciones.');return}
+    warning.hidden=true;l.qty=qty;
+    $('strong',row).textContent=money(qty*l.quoted);
+    $('[data-act=moreLine]',row).disabled=qty>=+field.max;
+    $('[data-act=lessLine]',row).disabled=qty<=1;
+    totals();
+  };
+  f.addEventListener('submit',e=>{
+    if(submit.disabled||!cart.length||pending||!results.hidden){e.preventDefault();e.stopPropagation()}
+  });
+  render();payment();
 }
 function photoEditor(p){
  const has=!!p?.photo;
@@ -732,9 +898,9 @@ function productDialog(p){
 }
 function correction(s){
   if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+pageButton('pedidos','Ver pedidos','bag'));
-  dialog('Venta #'+s.id,form('correct',hidden('id',s.id)+hidden('old',s.qty)+
+  dialog('Venta #'+(s.ticket??s.id),form('correct',hidden('id',s.id)+hidden('old',s.qty)+
     `<p><b>${esc(s.name)}</b><br>${s.qty?'Precio por unidad · '+money(s.price):'Venta anulada'} · ${dateText(s.day)}<br>${esc(s.payment||'Sin medio')} · ${esc(s.actor||'Demo')}</p>`+
-    numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
+    numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular este producto. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
 }
 function accountDialog(d){
   dialog('Dulcideudor · Abonos',form('account',hidden('id',d.id)+hidden('oldpaid',d.paid)+hidden('oldamount',d.amount)+hidden('oldname',d.name)+
@@ -768,10 +934,27 @@ function connectBusiness(){
     '<label>Dirección del servidor<input type="url" name="address" required autocomplete="off" placeholder="https://dulcinea.amplify.app" value="'+esc(host)+'"></label>'+
     '<p class="muted">Comprueba el dominio con administración antes de ingresar tus datos. Para volver a la demo, abre la app de nuevo.</p>','Abrir la caja'));
 }
+async function revisarApertura(){
+  if(!data.admin||!data.apertura||caja.demo)return;
+  dialog('Reiniciar ventas','<p class="muted" role="status">Consultando movimientos…</p>');
+  const loading=$('p',modal);
+  try{
+    const {resumen:r,revision}=await caja.save('revisarApertura',{});
+    if(!modal.open||!loading.isConnected)return;
+    dialog('Reiniciar ventas',form('reiniciarVentas',hidden('revision',revision)+`
+      <p>Se borrarán los movimientos anteriores a la actualización del carrito. Esta acción es irreversible y no crea una copia.</p>
+      <dl>${[['Ventas',num(r.ventas)],['Importe',money(r.importe)],['Pedidos',num(r.pedidos)],['Fiados de ventas',num(r.fiados)],['Abonos de esos fiados',money(r.abonos)],['Canjes',num(r.canjes)],['Unidades a devolver',num(r.unidades)]].map(([key,n])=>`<div><dt>${key}</dt><dd>${n}</dd></div>`).join('')}</dl>
+      <small class="muted">Se conservan los gastos, los fiados independientes, el catálogo, los clientes, el equipo y la configuración. Las ventas nuevas (${num(r.posteriores)}) y los pedidos nuevos se mantienen.</small>
+      <label>Escribe REINICIAR<input required name="confirmar" pattern="REINICIAR" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label>Código nuevo de Google Authenticator<input required type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 dígitos"></label>`,'Reiniciar sin copia'));
+  }catch(err){
+    if(loading.isConnected)loading.textContent=err.message;
+  }
+}
 function profile(){
   dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('product','Agregar producto','plus')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · VIP y carta','bag'):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
   (caja.demo?action('role',data.admin?'Ver como personal':'Ver como administración','user')+(document.querySelector('meta[name="cliente-dulcinea"]')?action('connect','Conectar al servidor','lock'):'')+action('demo','Acerca de la demo','info'):
-    action('logout','Cerrar sesión','exit'))+'</div>');
+    (data.admin&&data.apertura?action('revisarApertura','Reiniciar ventas','lock'):'')+action('logout','Cerrar sesión','exit'))+'</div>');
 }
 function demo(){
   dialog('Datos de demostración',`<p>Esta vista usa el catálogo inicial y ventas ficticias. Puedes probar los cambios en esta pestaña sin afectar la caja del negocio.</p><p class="muted">Al cerrar la pestaña o cambiar de día, la demostración vuelve al estado inicial.</p>${action('reset','Restablecer la demo','refresh')}`);
@@ -785,7 +968,7 @@ function go(page,day=data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -803,10 +986,11 @@ modal.addEventListener('submit',async e=>{
   }
   if(type==='date'){modal.close();await load(fields.day,view.page);return}
   if(type==='correct' && +fields.qty===0 && +fields.old>0 && !f.dataset.confirmed){
-    warning.textContent='Vas a anular esta venta y devolver las unidades al inventario. Pulsa «Confirmar anulación» para continuar.';
+    warning.textContent='Vas a anular este producto y devolver las unidades al inventario. Pulsa «Confirmar anulación» para continuar.';
     warning.hidden=false;f.dataset.confirmed='yes';submit.textContent='Confirmar anulación';return;
   }
   warning.hidden=true;submitting=true;submit.disabled=true;
+  if(type==='sale')f.inert=true;
   try {
     if(type==='product'&&f.dataset.photo)fields.image=f.dataset.photo;
     if(type==='paycode'&&fields.remove!=='1'){
@@ -820,14 +1004,15 @@ modal.addEventListener('submit',async e=>{
   } catch(err){
     warning.hidden=false;
     warning.textContent=err.message==='Failed to fetch'?'Se perdió la conexión. Verifica el registro antes de intentar de nuevo.':err.message;
-  } finally {submitting=false;submit.disabled=false}
+    warning.scrollIntoView({block:'nearest'});
+  } finally {submitting=false;submit.disabled=false;if(type==='sale')f.inert=false}
 });
 modal.addEventListener('input',e=>{
   if(e.target.form?.dataset.type==='correct'){
     const f=e.target.form;
     delete f.dataset.confirmed;$('.warning',f).hidden=true;$('[type="submit"]',f).textContent='Guardar cambios';
   }
-  updateSale();updateAccount();
+  updateAccount();
 });
 modal.addEventListener('cancel',e=>{if(submitting)e.preventDefault()});
 modal.addEventListener('click',e=>{
@@ -872,21 +1057,19 @@ document.addEventListener('click',async e=>{
     case 'medios':medios();break;
     case 'connect':connectBusiness();break;
     case 'profile':profile();break;
+    case 'revisarApertura':await revisarApertura();break;
     case 'demo':demo();break;
     case 'intro': modal.close();motion.intro(true);break;
     case 'alerts':alertDialog();break;
     case 'breakInfo':aboutBreakdown();break;
     case 'sale': saleDialog();break;
-    case 'bowl': $('form[data-type=sale]',modal).elements.id.value=id;updateSale();break;
     case 'debt': dialog('Agregar fiado',form('debt',nonce()+(data.admin?dateField():hidden('day',data.today))+nameField('Nombre del dulcideudor')+numberField('Valor adeudado (COP)','amount')+'<span class="muted">Solo para deudas independientes. Si vendes un producto a crédito usa Nueva venta y elige Fiado.</span>','Guardar deuda'));break;
     case 'product': productDialog();break;
     case 'editProduct':productDialog(data.products.find(p=>p.id===+id));break;
-    case 'editSale': correction(data.sales.find(s=>s.id===+id));break;
+    case 'editSale': openReceipt(+id);break;
+    case 'editLine': correction(data.sales.find(s=>s.id===+id));break;
     case 'account': accountDialog(data.debts.find(d=>d.id===+id));break;
     case 'lookup':await go('ventas',el.dataset.date);break;
-    case 'add':case 'subtract': {
-      const qty=$('#qty');if(act==='add')qty.stepUp();else qty.stepDown();updateSale();break;
-    }
     case 'period': view.period=el.dataset.period;draw();break;
     case 'mask': view.visible=!view.visible;draw();break;
     case 'line':case 'bars':view.style=act;draw();break;

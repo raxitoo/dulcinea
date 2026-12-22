@@ -129,3 +129,13 @@ export async function revincular(q){
  await q('DELETE FROM sesiones')
  await q('DELETE FROM limites WHERE llave=$1',sha('cuenta:'+admin[0].email))
 }
+
+export async function confirmarApertura(q,email,otp){
+ await limitar(q,'apertura:'+email,5,300)
+ const [u]=await q('SELECT factor,ultimo FROM usuarios WHERE email=$1 AND admin AND active AND vinculacion IS NULL FOR UPDATE',email)
+ if(!u)return false
+ const indice=validar(u.factor,otp)
+ if(indice===null||indice<=Number(u.ultimo))return false
+ await q('UPDATE usuarios SET ultimo=$1 WHERE email=$2',indice,email)
+ return true
+}

@@ -44,13 +44,15 @@ const caja=(()=>{
     read:async(day=today)=>{
       if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<firstDay||day>'9998-12-31'||!Number.isFinite(+D.parse(day))||D.shift(day,0)!==day) day=today;
       const {sales,debts,products,admin}=data;
-      const byDay=new Map(),movement=[],lastOut={};
+      const byDay=new Map(),movement=[],lastOut={},tickets=new Set();
       for (const row of sales) {
         if(!row.qty)continue;
         movement.push({day:row.day,product:row.product,units:row.qty,amount:row.qty*row.price});
         if(row.day<=day&&(!lastOut[row.product]||lastOut[row.product]<row.day))lastOut[row.product]=row.day;
         const t=D.get(byDay,row.day);
-        t.units+=row.qty;t.entries++;t.amount+=row.qty*row.price;byDay.set(row.day,t);
+        const ticket=row.ticket??row.id;
+        if(!tickets.has(ticket)){tickets.add(ticket);t.entries++}
+        t.units+=row.qty;t.amount+=row.qty*row.price;byDay.set(row.day,t);
       }
       return {day,today,firstDay,admin,qr:data.qr,shop:data.shop,orders:data.orders.filter(o=>admin?o.day===day||['Recibido','Preparando'].includes(o.status):['Recibido','Preparando'].includes(o.status)),products:products.slice().sort((a,b)=>a.name.localeCompare(b.name,'es')),
         ...(admin?{movement,lastOut,fieles:data.fieles||[],expenses:data.expenses,debts,sales:sales.filter(s=>s.day===day).reverse(),totals:[...byDay.values()]}:{})};
@@ -92,16 +94,25 @@ const caja=(()=>{
         order.status=f.status;
       }else if(type==='sale'){
         if(sales.some(s=>s.request===f.request))return;
-        if(!product||product.price<=0)throw Error('Revisa el precio del producto.');
-        const ids=JSON.parse(f.extras||'[]'),opt=ids.map(id=>products.find(p=>p.id===id));
-        const unit=opt.reduce((a,p)=>a+p.price,product.price);
-        const label=product.name+opt.map(p=>' + '+p.name.split(' · ')[0]).join('');
-        if(f.quoted&&+f.quoted!==unit)throw Error('Revisa los precios.');
-        if(!Number.isSafeInteger(+f.qty)||+f.qty<1||+f.qty*unit>1000000000)throw Error('Revisa las unidades.');
-        if(!product.free&&product.stock<Number(f.qty))throw Error('Existencias insuficientes.');
-        sales.push({payment:f.payment,id:sales.length+1,product:product.id,day:f.day,clock:f.day===today?clock():null,name:label,qty:+f.qty,price:unit,request:f.request});
-        if(f.payment==='Fiado')debts.unshift({id:debts.length+1,day:f.day,name,amount:+f.qty*unit,paid:0,request:'sale:'+f.request});
-        if(!product.free)product.stock-=+f.qty;product.version++;
+        const cart=f.cart?JSON.parse(f.cart):[f],ticket=sales.length+1,stamp=f.day===today?clock():null;
+        const used=new Map();
+        let total=0;
+        const rows=cart.map((line,i)=>{
+          const p=products.find(p=>p.id===+line.id),qty=+line.qty;
+          if(!p||p.price<=0||!Number.isSafeInteger(qty)||qty<1)throw Error('Revisa el producto y las unidades.');
+          const extras=(f.cart?line.extras:JSON.parse(f.extras||'[]')).map(id=>products.find(e=>e.id===id));
+          const price=extras.reduce((a,e)=>a+e.price,p.price);
+          const label=p.name+extras.map(e=>' + '+e.name.split(' · ')[0]).join('');
+          if(+line.quoted!==price)throw Error('Revisa los precios.');
+          total+=price*qty;
+          used.set(p,(used.get(p)||0)+qty);
+          if(!p.free&&used.get(p)>p.stock)throw Error('Existencias insuficientes.');
+          return {payment:f.payment,id:ticket+i,ticket,product:p.id,day:f.day,clock:stamp,name:label,qty,price,request:i?f.request+':'+i:f.request};
+        });
+        if(!total||total>1e9||(f.cart&&+f.total!==total))throw Error('Revisa el carrito.');
+        for(const [p,n] of used){if(!p.free)p.stock-=n;p.version++}
+        sales.push(...rows);
+        if(f.payment==='Fiado')debts.unshift({id:debts.length+1,day:f.day,name,amount:total,paid:0,request:'sale:'+f.request});
       }else if(type==='debt'){
         if(!debts.some(s=>s.request===f.request))debts.unshift({id:debts.length+1,day:f.day,name,amount:+f.amount,paid:0,request:f.request});
       }else if(type==='product'){
@@ -114,10 +125,13 @@ const caja=(()=>{
         const s=sales.find(s=>s.id===+f.id);
         const p=products.find(p=>p.id===s.product);
         if(!p.free&&p.stock+s.qty<+f.qty)throw Error('Existencias insuficientes.');
+        const id=s.ticket??s.id;
+        const total=sales.reduce((sum,l)=>(l.ticket??l.id)===id?sum+l.price*(l.id===s.id?+f.qty:l.qty):sum,0);
+        if(total>1e9)throw Error('Divide la operación.');
         if(s.payment==='Fiado'){
-          const d=debts.find(d=>d.request==='sale:'+s.request);
-          if(d.paid>+f.qty*s.price)throw Error('Revisa los abonos.');
-          d.amount=+f.qty*s.price;
+          const d=debts.find(d=>d.request==='sale:'+sales.find(l=>l.id===id).request);
+          if(d.paid>total)throw Error('Revisa los abonos.');
+          d.amount=total;
         }
         if(!p.free)p.stock+=s.qty-Number(f.qty);p.version++;s.qty=+f.qty;
       }else if(type==='account'){

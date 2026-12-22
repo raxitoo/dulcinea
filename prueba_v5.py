@@ -123,6 +123,27 @@ def comprobar():
                 for _ in range(2):call(a,'sale',manual)
                 assert back()['debts'][0]['amount']==50000 and len(back()['debts'])==1
                 assert sum(p['stock'] for p in back()['products'])==sum(10 for p in back()['products'] if not p['free'])
+                before=back()
+                cerveza=ident('Cerveza Águila')
+                one=dict(id=cerveza,qty=2,quoted=5000,extras=[])
+                two=dict(id=ident(sl),qty=1,quoted=18000,extras=[ident(ch)])
+                ticket=dict(day=before['day'],payment='Fiado',name='Carrito',csrf=csrf,cart=json.dumps([one,two]),total=28000,request=secrets.token_hex(16))
+                for bad in [dict(cart='[]'),dict(cart=json.dumps([one,dict(two,qty=-1)])),dict(total=22000),dict(cart=json.dumps([one,dict(one,qty=10)]),total=60000)]:
+                    call(a,'sale',dict(ticket,**bad),400)
+                assert back()['sales']==before['sales'] and back()['products']==before['products']
+                for _ in range(2):call(a,'sale',ticket)
+                after=back()
+                second,first=after['sales'][:2]
+                assert second['ticket']==first['id']==first['ticket']
+                assert len(after['debts'])==len(before['debts'])+1 and after['debts'][0]['amount']==28000
+                assert after['totals'][0]['entries']==before['totals'][0]['entries']+1
+                assert after['totals'][0]['amount']==before['totals'][0]['amount']+28000
+                call(a,'correct',dict(csrf=csrf,id=first['id'],old=2,qty=0))
+                assert back()['debts'][0]['amount']==18000 and back()['totals'][0]['entries']==after['totals'][0]['entries']
+                call(a,'correct',dict(csrf=csrf,id=second['id'],old=1,qty=0))
+                assert back()['debts'][0]['amount']==0 and back()['totals']==before['totals']
+                assert next(p for p in back()['products'] if p['id']==cerveza)['stock']==10
+                print('OK · carrito, venta única, reversión por error, reenvío y corrección del fiado.')
                 product=next(p for p in back()['products'] if p['name']==b)
                 call(a,'product',dict(product,csrf=csrf,price=47000))
                 assert next(p['price'] for p in client()['products'] if p['name']==b)==47000

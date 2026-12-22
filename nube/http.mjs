@@ -1,3 +1,4 @@
+import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
@@ -108,6 +109,10 @@ async function servir(req,tx){
   }
   await q('SELECT id FROM tienda WHERE id=1 FOR UPDATE')
   exigir(await entrar(q,sesion),'Sesión cerrada.',401)
+  if(path==='revisarApertura'||path==='reiniciarVentas'){
+   const resultado=await apertura(q,user,path,p)
+   return json(resultado,resultado.error?403:200)
+  }
   await cambioCaja(q,path,p,user,today,clock)
   return json({ok:true})
  })

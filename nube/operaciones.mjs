@@ -1,5 +1,5 @@
 import {exigir,numero,texto,lista,validarId,fecha} from './base.mjs'
-import {registrar,buscar,atender,verificarExtra} from './pedidos.mjs'
+import {registrar,atender,verificarExtra} from './pedidos.mjs'
 import {medios,qrTipos} from './lectura.mjs'
 import {equipo} from './acceso.mjs'
 import {subir} from './archivos.mjs'
@@ -33,9 +33,13 @@ async function corregir(q,p){
  const [s]=await q('SELECT * FROM ventas WHERE id=$1 AND qty=$2 AND weborder IS NULL FOR UPDATE',numero(p.id,1),numero(p.old))
  exigir(s,cambio+' Los pedidos entregados no se corrigen aquí.')
  const qty=numero(p.qty)
- exigir(qty*s.price<=1e9)
+ const ticket=s.ticket??s.id
+ const [resto]=await q('SELECT COALESCE(SUM(qty::bigint*price),0) AS importe FROM ventas WHERE (id=$1 OR ticket=$1) AND id<>$2',ticket,s.id)
+ const total=Number(resto.importe)+qty*s.price
+ exigir(total<=1e9,'Divide la operación.')
  if(s.payment==='Fiado'){
-  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND paid<=$1 RETURNING id',qty*s.price,'sale:'+s.request)
+  const [cabecera]=await q('SELECT request FROM ventas WHERE id=$1',ticket)
+  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND paid<=$1 RETURNING id',total,'sale:'+cabecera.request)
   exigir(ok.length,'Revisa los abonos.')
  }
  const ok=await q('UPDATE productos SET stock=stock+(1-free)*$1,version=version+1 WHERE id=$2 AND (free=1 OR stock+$1>=0) RETURNING id',s.qty-qty,s.product)
@@ -90,18 +94,45 @@ export async function cambioCaja(q,op,p,user,today,clock){
  const fiar=(valor,key)=>q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5) ON CONFLICT(request) DO NOTHING',day,texto(p.name),valor,actor,key)
  if(op==='debt')return fiar(numero(p.amount,1),req)
  if((await q('SELECT id FROM ventas WHERE request=$1',req)).length)return
- const prod=await buscar(q,p.id),qty=numero(p.qty,1)
  const {payment}=p
- exigir([...medios,'Fiado'].includes(payment)&&prod.price>0)
- const extras=lista(p.extras||'[]',10)
- let {price,name}=prod
- exigir(new Set(extras.map(Number)).size===extras.length)
- for(const id of extras){
-  const e=await buscar(q,id);verificarExtra(prod,e)
-  exigir(e.free,'Este adicional se descuenta como venta individual.')
-  price+=e.price;name+=' + '+e.name.split(' · ')[0]
+ exigir([...medios,'Fiado'].includes(payment),'Revisa el medio de pago.')
+ // Los clientes antiguos todavía envían una sola línea sin carrito.
+ const filas=p.cart===undefined?[p]:lista(p.cart)
+ exigir(filas.length,'Agrega un producto al carrito.')
+ const ids=new Set()
+ const lineas=filas.map(f=>{
+  exigir(f&&typeof f==='object'&&!Array.isArray(f))
+  if(p.cart!==undefined)exigir(['id','qty','quoted'].every(k=>Number.isInteger(f[k]))&&(!Object.hasOwn(f,'extras')||(Array.isArray(f.extras)&&f.extras.every(Number.isInteger))))
+  const id=numero(f.id,1),qty=numero(f.qty,1),quoted=numero(f.quoted,1)
+  const extras=lista(f.extras??[],10).map(x=>numero(x,1))
+  exigir(new Set(extras).size===extras.length,'Adicional repetido.')
+  ids.add(id)
+  for(const extra of extras)ids.add(extra)
+  return {id,qty,quoted,extras}
+ })
+ const productos=await q('SELECT * FROM productos WHERE id=ANY($1::integer[]) ORDER BY id FOR UPDATE',[...ids])
+ exigir(productos.length===ids.size,'Actualiza los productos.')
+ const catalogo=new Map(productos.map(prod=>[prod.id,prod]))
+ let total=0,ticket=null
+ for(const [i,{id,qty,quoted,extras}] of lineas.entries()){
+  const prod=catalogo.get(id)
+  let {price,name,cost,ref}=prod
+  exigir(price>0,'Falta el precio.')
+  for(const extra of extras){
+   const e=catalogo.get(extra)
+   verificarExtra(prod,e)
+   exigir(e.free,'Este adicional se descuenta como venta individual.')
+   price+=e.price;name+=' + '+e.name.split(' · ')[0]
+   cost=cost&&e.cost?cost+e.cost:0
+   ref=ref||e.ref
+  }
+  total+=price*qty
+  exigir(quoted===price&&total<=1e9,'Revisa el precio y las unidades de '+prod.name+'.')
+  // La transacción completa se revierte si falla una sola línea, el total o el fiado.
+  const fila=await registrar(q,{actor,day,clock:day===today?clock:null,req:i?req+':'+i:req,
+   prod:{...prod,cost,ref},qty,price,name,payment,ticket})
+  ticket??=fila
  }
- exigir(numero(p.quoted,1)===price&&price*qty<=1e9,'Revisa el total de la venta.')
- await registrar(q,{actor,day,clock:day===today?clock:null,req,prod,qty,price,name,payment})
- if(payment==='Fiado')await fiar(qty*price,'sale:'+req)
+ if(p.cart!==undefined)exigir(numero(p.total,1)===total,'El total cambió. Revisa el carrito.')
+ if(payment==='Fiado')await fiar(total,'sale:'+req)
 }

@@ -54,10 +54,11 @@ def init(seed=True):
         c.execute("CREATE TABLE IF NOT EXISTS photos(product INTEGER PRIMARY KEY REFERENCES products(id),digest TEXT NOT NULL,body BLOB NOT NULL)")
         c.execute("CREATE TABLE IF NOT EXISTS team(email TEXT PRIMARY KEY,password TEXT,active INTEGER)")
         c.execute("DELETE FROM sessions WHERE email!=? AND email NOT IN (SELECT email FROM team WHERE active=1)",(ADMIN,))
-        for table,columns in [('products',['cost INTEGER DEFAULT 0','ref INTEGER DEFAULT 0','free INTEGER DEFAULT 0','photo TEXT DEFAULT ""']),('sales',['payment TEXT','cost INTEGER','ref INTEGER'])]:
+        for table,columns in [('products',['cost INTEGER DEFAULT 0','ref INTEGER DEFAULT 0','free INTEGER DEFAULT 0','photo TEXT DEFAULT ""']),('sales',['payment TEXT','cost INTEGER','ref INTEGER','ticket INTEGER REFERENCES sales(id)'])]:
             for col in columns:
                 if col.split()[0] not in {r['name'] for r in c.execute(f"PRAGMA table_info({table})")}:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
+        c.execute("CREATE INDEX IF NOT EXISTS sales_ticket ON sales(ticket) WHERE ticket IS NOT NULL")
         fresh=not c.execute("SELECT 1 FROM config WHERE k='password'").fetchone()
         if seed and not c.execute('SELECT 1 FROM products UNION ALL SELECT 1 FROM sales UNION ALL SELECT 1 FROM config LIMIT 1').fetchone():
             c.executemany("INSERT INTO products(name,stock,price,pack,cost,ref,free,photo) VALUES(:name,:stock,:price,:pack,:cost,:ref,:free,:photo)",json.loads((BASE/'catalogo.json').read_text(encoding='utf8')))
@@ -142,12 +143,12 @@ def snapshot(c,user,selected):
     result['domain']=DOMAIN
     result['products']=rows("SELECT * FROM products WHERE archived=0 ORDER BY name")
     result['debts']=rows("SELECT id,day,name,amount,paid FROM debts ORDER BY id DESC")
-    result['sales']=rows("SELECT id,day,product,name,qty,price,clock,payment,actor,cost,ref,weborder FROM sales WHERE day=? ORDER BY id DESC",selected)
+    result['sales']=rows("SELECT id,COALESCE(ticket,id) AS ticket,day,product,name,qty,price,clock,payment,actor,cost,ref,weborder FROM sales WHERE day=? ORDER BY id DESC",selected)
     # Una fila por día, incluyendo el mes anterior y las semanas que cruzan de mes.
     current=date.fromisoformat(selected)
     first=min(current-timedelta(days=60),(current.replace(day=1)-timedelta(days=1)).replace(day=1))
     last=min(date.max.toordinal(),current.toordinal()+31)
-    result['totals']=rows("""SELECT day, SUM(qty*price) AS amount, SUM(qty) AS units, COUNT(*) AS entries
+    result['totals']=rows("""SELECT day, SUM(qty*price) AS amount, SUM(qty) AS units, COUNT(DISTINCT COALESCE(ticket,id)) AS entries
         FROM sales WHERE day BETWEEN ? AND ? AND qty>0 GROUP BY day ORDER BY day""",
         first.isoformat(),date.fromordinal(last).isoformat())
     return result
@@ -186,34 +187,45 @@ def mutate(c,path,p,email):
         if not re.fullmatch('[A-Za-z0-9_-]+',nonce): raise Invalid("Identificador inválido.")
         if c.execute(f"SELECT 1 FROM {table} WHERE request=?",(nonce,)).fetchone(): return
     if path=='sale':
-        pid,qty=num(p,'id',1),num(p,'qty',1)
-        if not c.execute("UPDATE products SET stock=stock-?*(1-free),version=version+1 WHERE id=? AND archived=0 AND (free OR stock>=?)",(qty,pid,qty)).rowcount: raise Invalid("Existencias insuficientes. Revisa el inventario.")
-        item=c.execute("SELECT * FROM products WHERE id=?",(pid,)).fetchone()
-        if not item['price']: raise Invalid("Falta el precio.")
-        # La preparación de mostrador es una unidad y se corrige junto con sus extras bajo pedido.
-        ids=json.loads(p.get('extras','[]'))
-        if not isinstance(ids,list) or len(ids)>10 or any(type(i)!=int or not 0<i<2**31 for i in ids) or len(ids)!=len(set(ids)):
-            raise Invalid('Revisa los adicionales.')
-        tag={'Peceras':'Pecera','Granizados':'Granizado'}.get(item['category'])
-        item=dict(item)
-        for i in ids:
-            ext=c.execute("SELECT * FROM products WHERE id=? AND archived=0 AND category='Adicionales' AND free=1 AND price>0",(i,)).fetchone()
-            if not tag or not ext or not ext['name'].endswith(' · '+tag): raise Invalid('El adicional no corresponde a esta bebida.')
-            item['price']+=ext['price']
-            item['name']+=' + '+ext['name'].rsplit(' · ',1)[0]
-            item['cost']=(item['cost']+ext['cost']) if item['cost'] and ext['cost'] else 0
-            item['ref']=int(bool(item['ref'] or ext['ref']))
         method=p.get('payment','Efectivo')
         if method not in PAYMENTS: raise Invalid("Medio de pago inválido.")
-        if qty*item['price']>1000000000: raise Invalid("Divide la operación.")
-        if method=='Fiado':
-            c.execute("INSERT INTO debts(day,name,amount,actor,request) VALUES(?,?,?,?,?)",(stamp,name(p),qty*item['price'],email,'sale:'+nonce))
-        if 'quoted'  in p and num(p,'quoted',1)!=item['price']:
-            raise Invalid("El precio cambió. Actualiza el panel y confirma el nuevo total.")
+        multiple='cart' in p
+        lines=json.loads(p['cart']) if multiple else [p]
+        if not isinstance(lines,list) or not 1<=len(lines)<=50: raise Invalid('Revisa el carrito.')
         now=datetime.now(ZONE)
         clock=now.strftime("%H:%M") if stamp==now.date().isoformat() else None
-        c.execute("INSERT INTO sales(day,product,name,qty,price,actor,request,clock,payment,cost,ref) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                  (stamp,pid,item['name'],qty,item['price'],email,nonce,clock,method,item["cost"],item["ref"]))
+        total,ticket=0,None
+        for index,line in enumerate(lines):
+            if not isinstance(line,dict) or (multiple and any(type(line.get(k)) is not int for k in ('id','qty','quoted'))):
+                raise Invalid('Revisa los productos y las unidades.')
+            pid,qty=num(line,'id',1),num(line,'qty',1)
+            if not c.execute("UPDATE products SET stock=stock-?*(1-free),version=version+1 WHERE id=? AND archived=0 AND (free OR stock>=?)",(qty,pid,qty)).rowcount: raise Invalid("Existencias insuficientes. Revisa el inventario.")
+            item=c.execute("SELECT * FROM products WHERE id=?",(pid,)).fetchone()
+            if not item['price']: raise Invalid("Falta el precio.")
+            # La preparación de mostrador es una unidad y se corrige junto con sus extras bajo pedido.
+            ids=line.get('extras',[]) if multiple else json.loads(p.get('extras','[]'))
+            if not isinstance(ids,list) or len(ids)>10 or any(type(i)!=int or not 0<i<2**31 for i in ids) or len(ids)!=len(set(ids)):
+                raise Invalid('Revisa los adicionales.')
+            tag={'Peceras':'Pecera','Granizados':'Granizado'}.get(item['category'])
+            item=dict(item)
+            for i in ids:
+                ext=c.execute("SELECT * FROM products WHERE id=? AND archived=0 AND category='Adicionales' AND free=1 AND price>0",(i,)).fetchone()
+                if not tag or not ext or not ext['name'].endswith(' · '+tag): raise Invalid('El adicional no corresponde a esta bebida.')
+                item['price']+=ext['price']
+                item['name']+=' + '+ext['name'].rsplit(' · ',1)[0]
+                item['cost']=(item['cost']+ext['cost']) if item['cost'] and ext['cost'] else 0
+                item['ref']=int(bool(item['ref'] or ext['ref']))
+            if (multiple or 'quoted' in line) and num(line,'quoted',1)!=item['price']:
+                raise Invalid("El precio cambió. Actualiza el panel y confirma el nuevo total.")
+            total+=qty*item['price']
+            if total>1000000000: raise Invalid("Divide la operación.")
+            key=nonce if index==0 else f'{nonce}:{index}'
+            row=c.execute("INSERT INTO sales(day,product,name,qty,price,actor,request,clock,payment,cost,ref,ticket) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                          (stamp,pid,item['name'],qty,item['price'],email,key,clock,method,item["cost"],item["ref"],ticket))
+            if ticket is None: ticket=row.lastrowid
+        if multiple and total!=num(p,'total',1): raise Invalid('El total cambió. Revisa el carrito.')
+        if method=='Fiado':
+            c.execute("INSERT INTO debts(day,name,amount,actor,request) VALUES(?,?,?,?,?)",(stamp,name(p),total,email,'sale:'+nonce))
     elif path=='debt':
         c.execute("INSERT INTO debts(day,name,amount,actor,request) VALUES(?,?,?,?,?)",(stamp,name(p),num(p,'amount',1),email,nonce))
     elif path=='product':
@@ -254,9 +266,13 @@ def mutate(c,path,p,email):
         if not s or s['qty']!=num(p,'old'): raise Invalid("Recarga la venta.")
         if s['weborder']: raise Invalid('Un pedido entregado se conserva completo. Revisa el pedido en caja.')
         qty=num(p,'qty')
-        if qty*s['price']>1000000000: raise Invalid("Divide la operación.")
+        ticket=s['ticket'] or s['id']
+        rest=c.execute("SELECT COALESCE(SUM(qty*price),0) FROM sales WHERE (id=? OR ticket=?) AND id<>?",(ticket,ticket,s['id'])).fetchone()[0]
+        total=rest+qty*s['price']
+        if total>1000000000: raise Invalid("Divide la operación.")
         if s['payment']=='Fiado':
-            if not c.execute("UPDATE debts SET amount=? WHERE request=? AND paid<=?",(qty*s['price'],'sale:'+s['request'],qty*s['price'])).rowcount: raise Invalid("Revisa primero los abonos.")
+            key=c.execute("SELECT request FROM sales WHERE id=?",(ticket,)).fetchone()[0]
+            if not c.execute("UPDATE debts SET amount=? WHERE request=? AND paid<=?",(total,'sale:'+key,total)).rowcount: raise Invalid("Revisa primero los abonos.")
         delta=qty-s['qty']
         if not c.execute("UPDATE products SET stock=stock-?*(1-free),version=version+1 WHERE id=? AND (free OR stock>=?)",(delta,s['product'],delta)).rowcount: raise Invalid("Existencias insuficientes.")
         c.execute("UPDATE sales SET qty=? WHERE id=?",(qty,s['id']))
