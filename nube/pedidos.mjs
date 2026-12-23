@@ -98,16 +98,22 @@ export async function cliente(q,op,p,guest,day,clock){
   exigir(reserva,'Este premio ya se reservó o usaste otra promoción hoy. Actualiza tu pedido.',409)
  }else if(discount)await q('UPDATE sorteos SET canje=$1 WHERE guest=$2 AND day=$3 AND canje IS NULL',o.id,guest,day)
 }
-export async function atender(q,p,actor,day,clock){
+export async function atender(q,p,actor,day,clock,admin=false){
  const [r]=await q(`SELECT * FROM pedidos WHERE id=$1 AND ${vigente} FOR UPDATE`,numero(p.id,1))
  exigir(r&&['Preparando','Cancelado','Entregado'].includes(p.status),'Ese pedido ya se cerró o cambió.')
  if(p.status==='Entregado'){
-  exigir(p.confirmed==='1'&&medios.includes(p.payment),'Confirma el pago y la entrega.')
+  const fiar=admin&&p.payment==='Fiado'
+  exigir(p.confirmed==='1'&&(medios.includes(p.payment)||fiar),'Confirma el medio y la entrega.')
+  const nombre=fiar?texto(p.name):null
+  let primera
   for(const [i,l] of r.contenido.lines.entries()){
    const prod=await buscar(q,l.id)
    exigir(prod.name===l.name&&prod.category===l.category&&prod.price===l.original,'Cambió el producto. Verifica el pedido.')
-   await registrar(q,{actor,day,clock,req:'pedido:'+r.id+':'+l.id+':'+i,prod,qty:l.qty,price:l.price,payment:p.payment,name:l.name,order:r.id})
+   const req='pedido:'+r.id+':'+l.id+':'+i
+   primera??=req
+   await registrar(q,{actor,day,clock,req,prod,qty:l.qty,price:l.price,payment:p.payment,name:l.name,order:r.id,cliente:nombre})
   }
+  if(fiar)await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',day,nombre,numero(r.contenido.total,1),actor,'sale:'+primera)
   r.contenido.payment=p.payment
  }else if(p.status==='Cancelado'){
   await q('DELETE FROM cupones_radio WHERE pedido=$1',r.id)

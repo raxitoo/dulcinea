@@ -34,11 +34,11 @@ export async function caja(q,user,seleccion,today){
  datos.domain=config.dominio_personal||dominio()
  datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
  datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
- datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados ORDER BY id DESC')
+ datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados WHERE NOT retirado ORDER BY id DESC')
  datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
   ...c,cart:lineas.map(({id,qty,quoted,extras,name})=>({id,qty,quoted,extras,name}))
  }))
- datos.sales=await q('SELECT id,COALESCE(ticket,id) AS ticket,cliente,cuenta,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
+ datos.sales=await q('SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
  const rango=[margen(-65),margen(31)]
  datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)

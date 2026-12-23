@@ -318,10 +318,10 @@ function openReceipt(id){
   if(s.lines.length===1)return correction(s.lines[0]);
   dialog('Venta #'+s.id,`${cuentaCerrada(s)}<p class="muted">${dateText(s.lines[0].day)} · ${esc(s.payment)} · ${esc(s.lines[0].actor||'Demo')}</p>
    <div class="receiptLines">${s.lines.map(l=>`<button type="button" data-act="editLine" data-id="${l.id}"><span>${esc(l.name)}<small>${l.qty?num(l.qty)+' × '+money(l.price):'Anulada'}</small></span><b>${money(l.qty*l.price)}</b>${icon('edit',16)}</button>`).join('')}</div>
-   <div class="section-top"><b>Total</b><strong>${money(s.total)}</strong></div>`);
+   <div class="section-top"><b>Total</b><strong>${money(s.total)}</strong></div>${paymentButton(s.lines[0])}`);
 }
 function cuentaCerrada(s){
-  return s.cuenta?`<p><b>${esc(s.cliente)}</b> · Cuenta #${s.cuenta}</p>`:'';
+  return s.cliente?`<p><b>${esc(s.cliente)}</b>${s.cuenta?' · Cuenta #'+s.cuenta:''}</p>`:'';
 }
 function saleLine(s) {
   const many=s.lines.length>1;
@@ -585,8 +585,23 @@ function orderAction(id,status){
  const o=data.orders.find(o=>o.id===+id);if(!o)return;
  const take=status==='Entregado';
  const labels={Preparando:'Aceptar pedido',Cancelado:'Cancelar pedido',Entregado:'Cobrar y entregar'};
- dialog(labels[status],form('manageOrder',hidden('id',id)+hidden('status',status)+orderLines(o)+(take?`<label>Medio recibido<select id="received" name="payment">${paymentMethods.map(t=>`<option ${t===o.payment?'selected':''}>${t}</option>`).join('')}</select></label><div id="receivedQR">${qrMarkup(o.payment)}</div><label class="tick"><input type="checkbox" name="confirmed" value="1" required>Verifiqué el pago, la entrega y la edad cuando corresponde.</label>`:`<p>${status==='Cancelado'?'El pedido se cerrará sin venta.':'El cliente verá que estás preparando el pedido. Confirma existencias antes de aceptar.'}</p>`),take?'Registrar venta':labels[status]));
- if(take)$('#received').onchange=e=>$('#receivedQR').innerHTML=qrMarkup(e.target.value);
+ const credit=data.admin&&Array.isArray(data.openSales)&&o.total>0;
+ const options=credit?[...paymentMethods,'Fiado']:paymentMethods;
+ dialog(labels[status],form('manageOrder',hidden('id',id)+hidden('status',status)+orderLines(o)+(take?`<label>Medio de pago<select id="received" name="payment">${options.map(t=>`<option ${t===o.payment?'selected':''}>${t}</option>`).join('')}</select></label>
+  ${credit?'<div id="orderDebt" hidden>'+nameField('Nombre del cliente',o.alias)+'</div>':''}
+  <div id="receivedQR"></div><label class="tick"><input type="checkbox" name="confirmed" value="1" required><span id="receivedHint"></span></label>`:`<p>${status==='Cancelado'?'El pedido se cerrará sin venta.':'El cliente verá que estás preparando el pedido. Confirma existencias antes de aceptar.'}</p>`),take?'Registrar venta':labels[status]));
+ if(take){
+  const field=$('#received');
+  field.onchange=()=>{
+   const fiado=field.value==='Fiado';
+   if(credit){$('#orderDebt').hidden=!fiado;$('#orderDebt input').disabled=!fiado}
+   $('#receivedQR').innerHTML=qrMarkup(field.value);
+   $('#receivedHint').textContent=fiado?'Confirmo la entrega a crédito por '+money(o.total)+' y la edad cuando corresponde.':'Verifiqué el pago, la entrega y la edad cuando corresponde.';
+   field.form.elements.confirmed.checked=false;
+   $('[type=submit]',field.form).textContent=fiado?'Pasar a fiado':'Registrar venta';
+  };
+  field.onchange();
+ }
 }
 
 function staff(){
@@ -690,9 +705,10 @@ function saleDialog(bill=null){
   if(!items.length&&!bill)return dialog('Nueva venta',empty(data.admin?'Primero añade un producto con existencias.':'Pide a administración que cargue productos con existencias.',data.admin?action('product','Agregar producto','plus','primary'):''));
   const bowls=items.filter(p=>p.category==='Peceras').sort((a,b)=>a.price-b.price);
   const quick=bowls.length?'<div class="bowlPick"><small>Peceras</small><div>'+bowls.map(p=>`<button type="button" data-pick="${p.id}"><span>${esc(p.name.split(' · ')[0])}</span><b>${money(p.price)}</b></button>`).join('')+'</div></div>':'';
-  const modes=canHold?`<div class="saleModes" role="group" aria-label="Estado de la venta">
+  const modes=canHold?`<div class="saleModes${bill?' withCredit':''}" role="group" aria-label="Estado de la venta">
      <button type="button" data-hold="no">${icon('check',17)}${bill?'Cerrar y cobrar':'Cobrar ahora'}</button>
      <button type="button" data-hold="yes">${icon('user',17)}${bill?'Seguir abierta':'Dejar abierta'}</button>
+     ${bill?'<button type="button" data-hold="fiado">Pasar a fiado</button>':''}
    </div>`:'';
   dialog(bill?'Cuenta #'+bill.id:'Nueva venta',`<form data-type="sale">
     ${nonce()}${hidden('cart','[]')}${hidden('total',0)}
@@ -759,7 +775,8 @@ function saleDialog(bill=null){
     const method=f.elements.payment.value,credit=!hold&&method==='Fiado',qr=$('#payQR',f);
     const named=hold||!!bill||credit;
     f.dataset.operation=hold?'openSale':bill?'closeSale':'sale';
-    for(const btn of f.querySelectorAll('[data-hold]'))btn.setAttribute('aria-pressed',String((btn.dataset.hold==='yes')===hold));
+    const mode=hold?'yes':bill&&credit?'fiado':'no';
+    for(const btn of f.querySelectorAll('[data-hold]'))btn.setAttribute('aria-pressed',String(btn.dataset.hold===mode));
     $('.saleFields',f).hidden=hold;
     for(const el of f.querySelectorAll('.saleFields input,.saleFields select'))el.disabled=hold;
     if(bill){
@@ -771,7 +788,7 @@ function saleDialog(bill=null){
       qr.after($('#customer',f));
     }
     $('.checkout span',f).textContent=hold?'Pendiente':method?'Total · '+method:'Total';
-    submit.innerHTML=icon('check',18)+(hold?(bill?' Guardar cambios':' Abrir cuenta'):bill?' Cerrar cuenta':' Guardar venta');
+    submit.innerHTML=icon('check',18)+(hold?(bill?' Guardar cambios':' Abrir cuenta'):bill&&credit?' Confirmar fiado':bill?' Cerrar cuenta':' Guardar venta');
     qr.innerHTML=hold?'':qrMarkup(method);qr.hidden=!qr.innerHTML;
     $('#customer',f).hidden=!named;
     $('#customer span',f).textContent=credit&&!bill?'¿A quién se le fía?':'Nombre del cliente';
@@ -862,7 +879,10 @@ function saleDialog(bill=null){
     if(!e.target.closest('.salePicker')&&!results.hidden)showResults(false);
     if(!b||b.disabled)return;
     if(b.dataset.hold){
-      hold=b.dataset.hold==='yes';payment();
+      hold=b.dataset.hold==='yes';
+      if(b.dataset.hold==='fiado')f.elements.payment.value='Fiado';
+      else if(bill&&f.elements.payment.value==='Fiado')f.elements.payment.value='';
+      payment();
       if(hold&&!bill&&!f.elements.namedItem('name').value)f.elements.namedItem('name').focus();
       return;
     }
@@ -949,11 +969,44 @@ function productDialog(p){
   free.closest('label').insertAdjacentHTML('afterend','<span id="always" class="ilimitado">Siempre disponible</span>');
   category.addEventListener('change',ajustar);free.addEventListener('change',ajustar);ajustar();
 }
+function paymentGroup(s){
+  return data.sales.filter(l=>s.weborder?l.weborder===s.weborder:(l.ticket??l.id)===(s.ticket??s.id));
+}
+function paymentButton(s){
+  if(!data.admin||s.revision_pago==null||!paymentGroup(s).some(l=>l.qty*l.price>0))return '';
+  return action('changePayment','Cambiar medio de pago','wallet','subtle editPayment',`data-id="${s.id}"`);
+}
+function changePayment(s){
+  if(!s||!data.admin||s.revision_pago==null)return;
+  const lines=paymentGroup(s),value=lines.reduce((n,l)=>n+l.qty*l.price,0);
+  const order=s.weborder&&data.orders.find(o=>o.id===s.weborder);
+  const title=s.weborder?'Pedido #'+s.weborder:'Venta #'+(s.ticket??s.id);
+  const prev=s.payment;
+  const options=[...paymentMethods,'Fiado'].filter(x=>x!==prev);
+  dialog('Cambiar medio de pago',form('changePayment',nonce()+hidden('id',s.id)+hidden('version',s.revision_pago)+hidden('total',value)+hidden('old',prev)+
+    `<div class="section-top"><b>${title}</b><strong>${money(value)}</strong></div>
+     <span>Medio actual · <b>${esc(prev||'Sin medio')}</b></span>
+     <label>Nuevo medio de pago<select name="payment" required><option value="">Elige el medio</option>${options.map(x=>'<option>'+x+'</option>').join('')}</select></label>
+     <div id="newDebtor" hidden>${nameField('Nombre del cliente',s.cliente||order?.alias||'')}</div>
+     <p class="muted" id="paymentHint" aria-live="polite"></p>`,'Guardar cambio'));
+  const f=$('form[data-type=changePayment]',modal),name=f.elements.namedItem('name');
+  function update(){
+    const credit=f.elements.payment.value==='Fiado';
+    $('#newDebtor',f).hidden=!credit;name.disabled=!credit;
+    $('.warning',f).hidden=true;
+    $('[type=submit]',f).textContent=credit?'Pasar a fiado':'Guardar cambio';
+    $('#paymentHint',f).textContent=credit?
+      'Se creará un solo fiado por '+money(value)+' en Wallet. Este valor dejará de figurar como cobrado.':
+      prev==='Fiado'?'Si aún no hay abonos, el saldo se retirará de Wallet. Verifica que recibiste el total.':
+      'El cambio se aplica a todo el '+(s.weborder?'pedido':'comprobante')+'. Solo corrige el registro. Verifica el pago recibido.';
+  }
+  f.elements.payment.onchange=update;update();
+}
 function correction(s){
-  if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+pageButton('pedidos','Ver pedidos','bag'));
+  if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+paymentButton(s)+pageButton('pedidos','Ver pedidos','bag'));
   dialog('Venta #'+(s.ticket??s.id),form('correct',cuentaCerrada(s)+hidden('id',s.id)+hidden('old',s.qty)+
     `<p><b>${esc(s.name)}</b><br>${s.qty?'Precio por unidad · '+money(s.price):'Venta anulada'} · ${dateText(s.day)}<br>${esc(s.payment||'Sin medio')} · ${esc(s.actor||'Demo')}</p>`+
-    numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular este producto. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
+    paymentButton(s)+numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular este producto. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
 }
 function accountDialog(d){
   dialog('Dulcideudor · Abonos',form('account',hidden('id',d.id)+hidden('oldpaid',d.paid)+hidden('oldamount',d.amount)+hidden('oldname',d.name)+
@@ -1021,7 +1074,7 @@ function go(page,day=data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -1043,7 +1096,7 @@ modal.addEventListener('submit',async e=>{
     warning.hidden=false;f.dataset.confirmed='yes';submit.textContent='Confirmar anulación';return;
   }
   warning.hidden=true;submitting=true;submit.disabled=true;
-  if(type==='sale')f.inert=true;
+  if(type==='sale'||type==='changePayment')f.inert=true;
   try {
     if(type==='product'&&f.dataset.photo)fields.image=f.dataset.photo;
     if(type==='paycode'&&fields.remove!=='1'){
@@ -1056,12 +1109,13 @@ modal.addEventListener('submit',async e=>{
     resetFilters();
     const showTabs=op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
     const page=showTabs&&!['resumen','ventas'].includes(view.page)?'ventas':view.page;
-    await load(showTabs?null:fields.day||data.day,page,page===view.page?'stay':'page',messages[op]);
+    const fiado=fields.payment==='Fiado'&&['changePayment','closeSale','manageOrder','sale'].includes(op);
+    await load(showTabs?null:fields.day||data.day,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
   } catch(err){
     warning.hidden=false;
     warning.textContent=err.message==='Failed to fetch'?'Se perdió la conexión. Verifica el registro antes de intentar de nuevo.':err.message;
     warning.scrollIntoView({block:'nearest'});
-  } finally {submitting=false;submit.disabled=false;if(type==='sale')f.inert=false}
+  } finally {submitting=false;submit.disabled=false;if(type==='sale'||type==='changePayment')f.inert=false}
 });
 modal.addEventListener('input',e=>{
   if(e.target.form?.dataset.type==='correct'){
@@ -1134,6 +1188,13 @@ document.addEventListener('click',async e=>{
     case 'product': productDialog();break;
     case 'editProduct':productDialog(data.products.find(p=>p.id===+id));break;
     case 'editSale': openReceipt(+id);break;
+    case 'changePayment':{
+      const f=el.form;
+      if(f?.dataset.type==='correct'&&f.elements.qty.value!==f.elements.old.value){
+        const w=$('.warning',f);w.hidden=false;w.textContent='Guarda primero la cantidad o vuelve al valor anterior.';return;
+      }
+      changePayment(data.sales.find(l=>l.id===+id));break;
+    }
     case 'editLine': correction(data.sales.find(s=>s.id===+id));break;
     case 'account': accountDialog(data.debts.find(d=>d.id===+id));break;
     case 'lookup':await go('ventas',el.dataset.date);break;

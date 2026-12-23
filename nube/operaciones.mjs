@@ -1,3 +1,4 @@
+import {cambiarPago} from './pagos.mjs'
 import {exigir,numero,texto,validarId,fecha} from './base.mjs'
 import {registrar,atender} from './pedidos.mjs'
 import {cotizar,cuentaAbierta} from './cuentas.mjs'
@@ -44,7 +45,7 @@ async function corregir(q,p){
  exigir(total<=1e9,'Divide la operación.')
  if(s.payment==='Fiado'){
   const [cabecera]=await q('SELECT request FROM ventas WHERE id=$1',ticket)
-  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND paid<=$1 RETURNING id',total,'sale:'+cabecera.request)
+  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND NOT retirado AND paid<=$1 RETURNING id',total,'sale:'+cabecera.request)
   exigir(ok.length,'Revisa los abonos.')
  }
  const ok=await q('UPDATE productos SET stock=stock+(1-free)*$1,version=version+1 WHERE id=$2 AND (free=1 OR stock+$1>=0) RETURNING id',s.qty-qty,s.product)
@@ -55,7 +56,8 @@ export async function cambioCaja(q,op,p,user,today,clock){
  const {admin,email:actor}=user
  exigir(admin||['sale','debt','manageOrder'].includes(op),'Acceso solo para administración.',403)
  if(['openSale','closeSale','cancelOpenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
- if(op==='manageOrder')return atender(q,p,actor,today,clock)
+ if(op==='changePayment')return cambiarPago(q,p,actor)
+ if(op==='manageOrder')return atender(q,p,actor,today,clock,admin)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
  if(op==='fiel'){
@@ -81,7 +83,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  if(op==='account'){
   const amount=numero(p.amount),paid=numero(p.paid)
   exigir(paid<=amount,'Revisa el valor abonado.')
-  const ok=await q(`UPDATE fiados SET name=$1,amount=$2,paid=$3 WHERE id=$4 AND name=$5 AND amount=$6 AND paid=$7 AND (request NOT LIKE 'sale:%' OR amount=$2) RETURNING id`,texto(p.name),amount,paid,numero(p.id,1),p.oldname,numero(p.oldamount),numero(p.oldpaid))
+  const ok=await q(`UPDATE fiados SET name=$1,amount=$2,paid=$3 WHERE id=$4 AND NOT retirado AND name=$5 AND amount=$6 AND paid=$7 AND (request NOT LIKE 'sale:%' OR amount=$2) RETURNING id`,texto(p.name),amount,paid,numero(p.id,1),p.oldname,numero(p.oldamount),numero(p.oldpaid))
   exigir(ok.length,'Actualiza la cartera. Corrige el importe de un fiado vinculado desde Ventas.')
   return
  }
@@ -107,7 +109,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  let ticket=null
  for(const [i,l] of lineas.entries()){
   const fila=await registrar(q,{actor,day,clock:day===today?clock:null,req:i?req+':'+i:req,
-   prod:l,qty:l.qty,price:l.quoted,name:l.name,payment,ticket})
+   prod:l,qty:l.qty,price:l.quoted,name:l.name,payment,ticket,cliente:payment==='Fiado'?texto(p.name):null})
   ticket??=fila
  }
  if(payment==='Fiado')await fiar(total,'sale:'+req)
