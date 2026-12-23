@@ -4,7 +4,7 @@ export const qrTipos={nequi:'Nequi',breb:'Llave Bre-B'}
 export const dominio=()=>process.env.DUL_DOMAIN||'dulcineadnd.co'
 export const vigente="estado IN ('Recibido','Preparando')"
 const pedido=({id,day,clock,estado,contenido})=>({id,day,clock,status:estado,...contenido})
-export const tienda=async q=>(await q('SELECT active,wheel,vip,radio FROM tienda WHERE id=1'))[0]
+export const tienda=async q=>(await q('SELECT active,wheel,vip,radio,michelada FROM tienda WHERE id=1'))[0]
 async function qr(q,pedidos){
  const códigos=await q("SELECT llave,tag FROM archivos WHERE llave IN ('nequi','breb')")
  return Object.fromEntries(códigos.filter(r=>!pedidos||pedidos.some(o=>o.status==='Preparando'&&o.payment===qrTipos[r.llave])).map(r=>[r.llave,`/carta/qr/${r.llave}/${r.tag}`]))
@@ -34,16 +34,27 @@ export async function caja(q,user,seleccion,today){
  datos.domain=config.dominio_personal||dominio()
  datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
  datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
- datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados WHERE NOT retirado ORDER BY id DESC')
- datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
-  ...c,cart:lineas.map(({id,qty,quoted,extras,name})=>({id,qty,quoted,extras,name}))
+ datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados WHERE NOT retirado AND traslado IS NULL ORDER BY id DESC')
+ datos.abonosTrasladados=Number((await q('SELECT COALESCE(SUM(paid),0) AS total FROM fiados WHERE traslado IS NOT NULL'))[0].total)
+ datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
+  ...c,cart:lineas.map(({id,qty,quoted,extras,name,especial})=>({id,qty,quoted,extras,name,especial}))
  }))
- datos.sales=await q('SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE day=$1 ORDER BY id DESC',day)
+ datos.sales=await q(`SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE en_cuenta IS NULL AND day=$1 ORDER BY id DESC`,day)
+ datos.walletVentas=Object.fromEntries((await q(`SELECT v.id,f.paid,f.name FROM ventas v JOIN fiados f ON f.request='sale:'||v.request
+  WHERE v.day=$1 AND v.en_cuenta IS NULL AND NOT f.retirado AND f.traslado IS NULL`,day)).map(f=>[f.id,{paid:f.paid,name:f.name}]))
+ const abiertas=new Map(datos.openSales.map(c=>[c.id,c])),ventas=new Map(datos.sales.map(v=>[v.id,v]))
+ datos.abonosDia=[]
+ for(const a of await q(`SELECT id,cuenta,venta,day,clock,importe,medio FROM abonos_cuenta
+  WHERE venta IS NULL OR day=$1 OR venta IN (SELECT id FROM ventas WHERE day=$1 AND en_cuenta IS NULL) ORDER BY id`,day)){
+  const destino=a.venta?ventas.get(a.venta):abiertas.get(a.cuenta)
+  if(destino)(destino.abonos??=[]).push(a)
+  if(a.day===day&&a.medio!=='Wallet')datos.abonosDia.push(a)
+ }
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
  const rango=[margen(-65),margen(31)]
  datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)
- datos.movement=await q('SELECT day,product,sum(qty)::float8 units,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day,product',...rango)
- datos.totals=await q('SELECT day,sum(qty)::float8 units,count(DISTINCT COALESCE(ticket,id))::integer entries,sum(qty::bigint*price)::float8 amount FROM ventas WHERE qty>0 AND day BETWEEN $1 AND $2 GROUP BY day ORDER BY day',...rango)
- datos.lastOut=Object.fromEntries((await q('SELECT product,max(day) salida FROM ventas WHERE qty>0 AND day<=$1 GROUP BY product',day>today?today:day)).map(r=>[r.product,r.salida]))
+ datos.movement=await q('SELECT day,product,sum(qty)::float8 units,sum(qty::bigint*price)::float8 amount FROM ventas WHERE en_cuenta IS NULL AND qty>0 AND day BETWEEN $1 AND $2 GROUP BY day,product',...rango)
+ datos.totals=await q('SELECT day,sum(qty)::float8 units,count(DISTINCT COALESCE(ticket,id))::integer entries,sum(qty::bigint*price)::float8 amount FROM ventas WHERE en_cuenta IS NULL AND qty>0 AND day BETWEEN $1 AND $2 GROUP BY day ORDER BY day',...rango)
+ datos.lastOut=Object.fromEntries((await q('SELECT product,max(day) salida FROM ventas WHERE en_cuenta IS NULL AND qty>0 AND day<=$1 GROUP BY product',day>today?today:day)).map(r=>[r.product,r.salida]))
  return datos
 }

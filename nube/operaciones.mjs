@@ -36,16 +36,18 @@ async function guardarProducto(q,p){
  if(p.image)await q('UPDATE productos SET photo=$1 WHERE id=$2',await subir(q,String(id),p.image),id)
 }
 async function corregir(q,p){
- const [s]=await q('SELECT * FROM ventas WHERE id=$1 AND qty=$2 AND weborder IS NULL FOR UPDATE',numero(p.id,1),numero(p.old))
+ const [s]=await q('SELECT * FROM ventas WHERE id=$1 AND qty=$2 AND weborder IS NULL AND en_cuenta IS NULL FOR UPDATE',numero(p.id,1),numero(p.old))
  exigir(s,cambio+' Los pedidos entregados no se corrigen aquí.')
  const qty=numero(p.qty)
  const ticket=s.ticket??s.id
- const [resto]=await q('SELECT COALESCE(SUM(qty::bigint*price),0) AS importe FROM ventas WHERE (id=$1 OR ticket=$1) AND id<>$2',ticket,s.id)
+ const [resto]=await q('SELECT COALESCE(SUM(qty::bigint*price),0) AS importe FROM ventas WHERE (id=$1 OR ticket=$1) AND en_cuenta IS NULL AND id<>$2',ticket,s.id)
  const total=Number(resto.importe)+qty*s.price
  exigir(total<=1e9,'Divide la operación.')
+ const [cabecera]=await q('SELECT id,request FROM ventas WHERE (id=$1 OR ticket=$1) AND en_cuenta IS NULL ORDER BY id LIMIT 1',ticket)
+ const [previo]=await q('SELECT COALESCE(sum(importe),0)::integer AS pagado FROM abonos_cuenta WHERE venta=$1',cabecera.id)
+ exigir(total>=previo.pagado&&!(s.payment==='Abonos'&&total!==previo.pagado),'Reabre la cuenta para ajustar los productos sin perder los abonos.')
  if(s.payment==='Fiado'){
-  const [cabecera]=await q('SELECT request FROM ventas WHERE id=$1',ticket)
-  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND NOT retirado AND paid<=$1 RETURNING id',total,'sale:'+cabecera.request)
+  const ok=await q('UPDATE fiados SET amount=$1 WHERE request=$2 AND NOT retirado AND paid<=$1 RETURNING id',total-previo.pagado,'sale:'+cabecera.request)
   exigir(ok.length,'Revisa los abonos.')
  }
  const ok=await q('UPDATE productos SET stock=stock+(1-free)*$1,version=version+1 WHERE id=$2 AND (free=1 OR stock+$1>=0) RETURNING id',s.qty-qty,s.product)
@@ -55,7 +57,7 @@ async function corregir(q,p){
 export async function cambioCaja(q,op,p,user,today,clock){
  const {admin,email:actor}=user
  exigir(admin||['sale','debt','manageOrder'].includes(op),'Acceso solo para administración.',403)
- if(['openSale','closeSale','cancelOpenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
+ if(['openSale','closeSale','cancelOpenSale','reopenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
  if(op==='changePayment')return cambiarPago(q,p,actor)
  if(op==='manageOrder')return atender(q,p,actor,today,clock,admin)
  if(op==='team')return equipo(q,p)
@@ -72,6 +74,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  }
  if(op==='shopSettings'){
   const vip=p.vip===undefined?null:p.vip.trim()?telefono(p.vip):''
+  if(p.michelada!==undefined)await q('UPDATE tienda SET michelada=$1 WHERE id=1',p.michelada===''?null:numero(p.michelada,0,100000000))
   return q('UPDATE tienda SET active=$1,wheel=$2,vip=COALESCE($3,vip),radio=COALESCE($4,radio) WHERE id=1',p.active==='1',p.wheel==='1',vip,p.radio===undefined?null:p.radio==='1')
  }
  if(op==='paycode'){
@@ -83,7 +86,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  if(op==='account'){
   const amount=numero(p.amount),paid=numero(p.paid)
   exigir(paid<=amount,'Revisa el valor abonado.')
-  const ok=await q(`UPDATE fiados SET name=$1,amount=$2,paid=$3 WHERE id=$4 AND NOT retirado AND name=$5 AND amount=$6 AND paid=$7 AND (request NOT LIKE 'sale:%' OR amount=$2) RETURNING id`,texto(p.name),amount,paid,numero(p.id,1),p.oldname,numero(p.oldamount),numero(p.oldpaid))
+  const ok=await q(`UPDATE fiados SET name=$1,amount=$2,paid=$3 WHERE id=$4 AND NOT retirado AND traslado IS NULL AND name=$5 AND amount=$6 AND paid=$7 AND (request NOT LIKE 'sale:%' OR amount=$2) RETURNING id`,texto(p.name),amount,paid,numero(p.id,1),p.oldname,numero(p.oldamount),numero(p.oldpaid))
   exigir(ok.length,'Actualiza la cartera. Corrige el importe de un fiado vinculado desde Ventas.')
   return
  }

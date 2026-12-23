@@ -68,12 +68,22 @@ export async function cliente(q,op,p,guest,day,clock){
   discount=pase.ahorro
   total-=discount
  }
- exigir(total===numero(p.total,radio?0:1),'El total cambió. Revisa el pedido.')
+ const cervezas=new Map()
  for(const grupo of lista(p.groups)){
   exigir(grupo&&typeof grupo==='object')
   const b=lines.find(x=>x.id===grupo.id),qty=numero(grupo.qty,1,50)
   exigir(b&&b.category!=='Adicionales')
   cantidades.set(b.id,cantidades.get(b.id)-qty)
+  if(b.category==='Cervezas'){
+   const estilo=grupo.estilo===undefined?'clasica':grupo.estilo
+   exigir(['clasica','vaso','michelada'].includes(estilo),'Elige una presentación válida para la cerveza.')
+   const recargo=estilo==='vaso'?500:estilo==='michelada'?shop.michelada:0
+   exigir(recargo!=null,'La michelada aún no está disponible.')
+   const tipo={clasica:'Clásica',vaso:'En vaso',michelada:'Michelada'}[estilo]
+   if(!cervezas.has(b.id))cervezas.set(b.id,[])
+   cervezas.get(b.id).push({tipo,qty,recargo})
+   total+=recargo*qty
+  }else exigir(grupo.estilo===undefined,'La presentación solo corresponde a cervezas.')
   const extras=[],ids=lista(grupo.extra,10)
   exigir(new Set(ids).size===ids.length)
   for(const id of ids){
@@ -85,7 +95,21 @@ export async function cliente(q,op,p,guest,day,clock){
   if(extras.length)preparations.push({name:b.name,qty,extras})
  }
  exigir([...cantidades.values()].every(n=>n===0),'Revisa las cantidades y adicionales.')
- if(pase){
+ exigir(total===numero(p.total,radio?0:1),'El total cambió. Revisa el pedido.')
+ // Los descuentos se calculan sobre la referencia, nunca sobre las preparaciones.
+ for(const [id,grupos] of cervezas){
+  const indice=lines.findIndex(l=>l.id===id),b=lines[indice],detalle=[]
+  let premio=pase?.producto===id?pase.premio.uds:0
+  for(const {tipo,qty,recargo} of grupos){
+   const unidades=Math.min(qty,premio)
+   const fila={...b,name:b.name+' · '+tipo,baseName:b.name,price:b.price+recargo}
+   if(unidades)detalle.push({...fila,price:fila.price-pase.cada,qty:unidades})
+   if(qty>unidades)detalle.push({...fila,qty:qty-unidades})
+   premio-=unidades
+  }
+  lines.splice(indice,1,...detalle)
+ }
+ if(pase&&!cervezas.has(pase.producto)){
   const linea=lines.find(l=>l.id===pase.producto)
   if(linea.qty>pase.premio.uds)lines.push({...linea,qty:linea.qty-pase.premio.uds})
   linea.qty=pase.premio.uds
@@ -108,7 +132,7 @@ export async function atender(q,p,actor,day,clock,admin=false){
   let primera
   for(const [i,l] of r.contenido.lines.entries()){
    const prod=await buscar(q,l.id)
-   exigir(prod.name===l.name&&prod.category===l.category&&prod.price===l.original,'Cambió el producto. Verifica el pedido.')
+   exigir(prod.name===(l.baseName??l.name)&&prod.category===l.category&&prod.price===l.original,'Cambió el producto. Verifica el pedido.')
    const req='pedido:'+r.id+':'+l.id+':'+i
    primera??=req
    await registrar(q,{actor,day,clock,req,prod,qty:l.qty,price:l.price,payment:p.payment,name:l.name,order:r.id,cliente:nombre})

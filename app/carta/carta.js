@@ -61,11 +61,14 @@ const image=p=>/^\/carta\/foto\/\d+\/[a-f0-9]{64}$/.test(p.photo)?`<img alt="" s
 const piece=p=>p.name.split(' · ')[0];
 const suffix=p=>p.name.split(' · ').slice(1).join(' · ');
 const parent=p=>({Granizado:'Granizados',Pecera:'Peceras'})[suffix(p)];
-const custom=p=>['Peceras','Granizados'].includes(p.category);
+const beer=p=>p.category==='Cervezas'&&(demo||state.shop.michelada!==undefined);
+const estilos={clasica:'Clásica',vaso:'En vaso',michelada:'Michelada'};
+const extraCerveza=k=>k==='clasica'?0:k==='vaso'?500:k==='michelada'?state.shop.michelada:null;
+const custom=p=>beer(p)||['Peceras','Granizados'].includes(p.category);
 const net=p=>p.price-(p.category==='Granizados'?Math.round(p.price*pct()/100):0);
 const variants=p=>p.category==='Granizados'?state.products.filter(x=>x.category===p.category&&piece(x)===piece(p)).sort((a,b)=>a.price-b.price):[p];
 const extras=p=>state.products.filter(t=>t.category==='Adicionales'&&parent(t)===p.category);
-const describe=id=>{const [base,...extra]=String(id).split('-').map(Number);return {id:base,extra,qty:bag[id]}};
+const describe=id=>{const [linea,estilo]=String(id).split('#'),[base,...extra]=linea.split('-').map(Number);return {id:base,extra,estilo,qty:bag[id]}};
 function totals(){
  let amount=0,rebate=0,n=0,unavailable=false;
  const merge=new Map(),groups=[];
@@ -73,8 +76,11 @@ function totals(){
   const g=describe(code),b=find(g.id),opt=g.extra.map(find);
   if(!b||!b.available||opt.some(e=>!e||parent(e)!==b.category||!e.available)){unavailable=true;continue}
   const all=[b,...opt];
-  const cost=all.reduce((t,p)=>t+net(p),0);
-  groups.push({...g,code,name:b.name,extras:opt.map(piece),cost});
+  const estilo=beer(b)?g.estilo||'clasica':undefined;
+  const cargo=estilo?extraCerveza(estilo):0;
+  if(cargo==null||(!estilo&&g.estilo)){unavailable=true;continue}
+  const cost=all.reduce((t,p)=>t+net(p),cargo);
+  groups.push({...g,code,estilo,name:b.name+(estilo?' · '+estilos[estilo]:''),extras:opt.map(piece),cost});
   n+=q;amount+=cost*q;
   for(const p of all){
    rebate+=(p.price-net(p))*q;
@@ -109,6 +115,7 @@ function updateCatalog(){
    name=piece(p);note=opts.map(v=>suffix(v)).filter(Boolean).join('  /  ');
    if(pct())note+=' · −'+pct()+' %';
   }else if(p.category==='Peceras'){name=piece(p);note=suffix(p)}
+  else if(beer(p))note=state.shop.michelada==null?'Clásica o en vaso':'Clásica, en vaso o michelada';
   else if(p.category==='Adicionales'){
    const g=parent(p)||'Otros';
    if(!seen.has(g)&&!q)prefix=`<h3 class="extrasTitle">Para ${esc(g.toLowerCase())}</h3>`;
@@ -131,7 +138,7 @@ function cartBody(){
  return avisoRadio(t)+t.groups.map(l=>`<div class="item"><div class="between"><b>${esc(l.name)}</b>${counter(l.code)}</div>${l.extras.length?'<small class="extraNote">+ '+l.extras.map(esc).join(' · ')+'</small>':''}<div class="between"><small>${money(l.cost)} c/u</small><b>${money(l.cost*l.qty)}</b></div></div>`).join('')+
  (t.rebate?`<div class="between gold item"><span>Descuento incluido · ${t.beneficio?t.beneficio.premio.pct:pct()} %</span>−${money(t.rebate)}</div>`:'')+
  `<div class="between total"><span>Total</span><span>${money(t.amount)}</span></div>`+
- (!network?'<p class="warning">Reconecta para confirmar precios.</p>':!state.shop.active?'<p class="sub">Por ahora puedes consultar la carta.</p>':t.unavailable?'<p class="warning">Revisa las existencias o el límite de 50 por producto.</p>':live()?button('status','Ver pedido en curso'):button('checkout','Continuar'))+button('clear','Vaciar pedido','btn ghost');
+ (t.unavailable?'<p class="warning">Revisa las cantidades o presentaciones disponibles.</p>':!network?'<p class="warning">Reconecta para confirmar precios.</p>':!state.shop.active?'<p class="sub">Por ahora puedes consultar la carta.</p>':live()?button('status','Ver pedido en curso'):button('checkout','Continuar'))+button('clear','Vaciar pedido','btn ghost');
 }
 function qr(o){
  const k=({'Nequi':'nequi','Llave Bre-B':'breb'})[o.payment];
@@ -206,10 +213,23 @@ function details(id,initial){
    return show('choose',piece(p),`<p>${money(p.price)} por ${esc(suffix(p).toLowerCase())}. Elige una bebida para agregarle este adicional.</p>${choices.map(v=>button('pair',esc(v.name)+' · '+money(net(v)),'btn ghost',v.id+'-'+p.id)).join('')||'<p>No hay bebidas disponibles.</p>'}`);
  }
  if(!custom(p))return show('details',label(p),`<div class="item between">${image(p)}<span>${esc(p.category)}</span><b>${money(p.price)}</b></div>${p.available?button('addOne','Añadir al pedido','btn',id):'<p>Agotado por ahora.</p>'}${bag[id]?button('cart','Ver mi pedido','btn ghost'):''}`);
- draft={id:p.id,extra:initial?[+initial]:[],qty:1};compose();
+ draft={id:p.id,estilo:beer(p)?'clasica':null,extra:initial?[+initial]:[],qty:1};compose();
 }
 function compose(){
  const p=find(draft.id),ice=p.category==='Granizados',opt=extras(p);
+ if(beer(p)){
+  if(extraCerveza(draft.estilo)==null)draft.estilo='clasica';
+  const choices=Object.entries(estilos).map(([k,label])=>{
+   const amount=extraCerveza(k),active=k===draft.estilo;
+   return `<button type="button" class="option beerStyle" data-a="estilo" data-id="${k}" aria-pressed="${active}" ${amount==null?'disabled':''}>
+    <i>${active?'✓':''}</i><b>${label}${amount?'<small>+'+money(amount)+' por unidad</small>':''}</b>
+    <span>${amount==null?'Próximamente':money(p.price+amount)}</span></button>`;
+  }).join('');
+  show('custom',p.name,'<p class="sub">¿Cómo la prefieres?</p><div class="beerChoices">'+choices+'</div>'+
+   `<div class="between qtyRow"><span>Cantidad</span><div class="quantity"><button data-a="less" aria-label="Restar una cerveza">${Dulce.svg('minus',16)}</button><b>${draft.qty}</b><button data-a="more" aria-label="Otra cerveza">${Dulce.svg('plus',16)}</button></div></div>`+
+   (p.available?button('include','Añadir al pedido · '+money((p.price+extraCerveza(draft.estilo))*draft.qty)):'<p>Agotado por ahora.</p>'));
+  return;
+ }
  const cost=net(p)+draft.extra.reduce((a,i)=>a+find(i).price,0);
  const top=ice?`<div class="sizes">${variants(p).map(v=>`<button class="option" data-id="${v.id}" data-a="size" aria-pressed="${v.id===p.id}" ${v.available?'':'disabled'}><b>${esc(suffix(v)||piece(v))}</b><span>${v.available?money(net(v)):'Agotado'}</span></button>`).join('')}</div>`:`<div class="between"><span>Pecera · ${esc(suffix(p))}</span><b class="gold">${money(p.price)}</b></div>`;
  const addon=opt.map(v=>`<button type="button" class="between addon" data-a="toggle" data-id="${v.id}" aria-pressed="${draft.extra.includes(v.id)}" ${v.available?'':'disabled'}><i>${draft.extra.includes(v.id)?'✓':''}</i><span>${esc(piece(v))}</span><b>${v.available?'+'+money(v.price):'Agotado'}</b></button>`).join('');
@@ -261,7 +281,7 @@ function mock(op,fields){
  if(op==='pedido'){
   const t=totals();
   if(t.beneficio)d.radio={usado:true,agotados:[cupon.id]};else if(t.rebate)d.used=true;
-  d.orders=[{id:1+(d.orders[0]?.id||0),day:d.today,status:'Simulado',payment:fields.payment,pickup:'Prueba local',clock:new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),total:t.amount,discount:t.rebate,lines:t.rows.map(l=>({name:l.name,price:l.net,qty:l.qty}))},...d.orders].slice(0,6);
+  d.orders=[{id:1+(d.orders[0]?.id||0),day:d.today,status:'Simulado',payment:fields.payment,pickup:'Prueba local',clock:new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'}),total:t.amount,discount:t.rebate,lines:t.groups.map(l=>({name:l.name,price:l.cost,qty:l.qty}))},...d.orders].slice(0,6);
  }
  put('localStorage',key+'-spin',d);
  return {...d,shop:{active:true,wheel:true,radio:true},products:demoCatalog,qr:{}};
@@ -341,10 +361,11 @@ document.addEventListener('click',e=>{
 
  case 'addOne':if(adjust(id,1)){close();notify('Añadido a tu pedido')}break;
  case 'pair':details(...id.split('-'));break;
+ case 'estilo':if(extraCerveza(id)!=null){draft.estilo=id;compose()}break;
  case 'size':draft.id=+id;compose();break;
  case 'toggle':draft.extra=draft.extra.includes(+id)?draft.extra.filter(i=>i!==+id):[...draft.extra,+id].sort((a,b)=>a-b);compose();break;
  case 'less':case 'more':draft.qty=Math.min(50,Math.max(1,draft.qty+(a==='more'?1:-1)));compose();break;
- case 'include':if(adjust([draft.id,...draft.extra].join('-'),draft.qty)){close();notify('Añadido a tu pedido')}break;
+ case 'include':if(adjust(draft.estilo?draft.id+'#'+draft.estilo:[draft.id,...draft.extra].join('-'),draft.qty)){close();notify('Añadido a tu pedido')}break;
  case 'details':details(id);break;
  case 'quitarCupon':cupon=null;req=token();save();render();if(scene==='cart')cart();break;
  case 'cart':cart();break;
@@ -372,10 +393,10 @@ sheet.addEventListener('submit',async e=>{
   try{const dest=new URL(fields.url);if(dest.protocol!=='https:'||dest.username||dest.password||!['/','/carta','/carta/'].includes(dest.pathname)||dest.search||dest.hash)throw Error();try{localStorage.setItem('dulCartaHost',dest.origin+'/carta/')}catch{}location.assign(dest.origin+'/carta/')}catch{warn('Escribe el enlace HTTPS de la carta de Dulcinea.')}
   return;
  }
- const t=totals();if(!t.rows.length||+f.dataset.total!==t.amount)return cart();
+ const t=totals();if(t.unavailable||!t.rows.length||+f.dataset.total!==t.amount)return cart();
  busy=true;revision++;const btn=f.querySelector('button[type=submit]');btn.disabled=true;
  try{
-  state=await call('pedido',{...fields,radio:t.beneficio?cupon.id:'',pase:t.beneficio?cupon.pase:'',request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra})=>({id,qty,extra}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
+  state=await call('pedido',{...fields,radio:t.beneficio?cupon.id:'',pase:t.beneficio?cupon.pase:'',request:req,groups:JSON.stringify(t.groups.map(({id,qty,extra,estilo})=>({id,qty,extra,estilo}))),cart:JSON.stringify(t.rows.map(({id,qty,price})=>({id,qty,price}))),total:t.amount});
   cupon=null;req=token();bag={};save();network=true;render();status();
  }catch(e){
    warn(e.name==='AbortError'||e.name==='TypeError'?'No hubo respuesta. Cierra y revisa Mis pedidos antes de volver a enviar.':e.message);

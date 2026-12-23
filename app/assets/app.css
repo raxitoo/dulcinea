@@ -759,3 +759,20 @@ form[data-type=sale]{gap:14px;grid-template-columns:minmax(0,1fr)}
 form[data-type=changePayment]{gap:14px}
 #paymentHint{font-size:.9rem;line-height:1.45;margin:0}
 @media(max-width:360px){.saleModes.withCredit button{font-size:.78rem}}
+
+.editPayment.reopen{color:#ffb4cf;border-color:#fa659a55;background:#fb39711a}
+#depositPanel{padding:12px;background:#180e1ab3;border:1px solid #ffffff20;border-radius:17px;min-width:0}
+.sumTab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.sumTab>div{color:#e3c5d3;font-size:.8rem}
+.sumTab b{display:block;color:#fff3ec;margin-top:3px;font-size:clamp(.82rem,3.6vw,1rem);overflow-wrap:anywhere}
+.sumTab div:last-child b{color:#ffdc97}
+#newDeposit{margin-top:10px;border-radius:12px;background:#ffcf8113;display:flex;align-items:center;justify-content:center;min-height:42px;color:#ffdc97;width:100%;gap:6px;font-weight:700}
+#depositFields{display:grid;gap:10px;padding-top:12px}
+#depositFields input,#depositFields select,.payRecord select{font-size:16px;min-width:0}
+#depositError{color:#ffafc1;font-size:.88rem;margin:10px 0 0}
+.pastPayments{margin-top:12px;font-size:.87rem}
+.pastPayments summary{cursor:pointer;color:var(--cream);min-height:30px}
+.payRecord{display:grid;grid-template-columns:minmax(0,1fr) 48%;gap:6px;align-items:center;padding:5px 0}
+.payRecord small{display:block;color:#dfbdcb;overflow-wrap:anywhere}
+.payRecord select{padding:6px 4px}
+@media(max-width:350px){.sumTab b{font-size:.8rem}.sumTab>div{font-size:.74rem}#depositPanel{padding:9px}}

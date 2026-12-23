@@ -510,6 +510,130 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
   await jefe('/changePayment',{id:final.sales[0].id,total:final.debts[0].amount,version:0,old:'Fiado',payment:'Efectivo',request:randomUUID()})
   assert.deepEqual((await jefe('/datos')).debts,antes.debts)
  })
+ await t.test('Reabrir una venta de 130.000 y cobrar 100.000 en varios abonos',async()=>{
+  const get=()=>jefe('/datos'),nuevo=()=>randomUUID()
+  const antes=await get()
+  const [prod]=antes.products.filter(p=>p.name==='Prueba de producto')
+  await jefe('/product',{...prod,price:10000,stock:20})
+  const stock=d=>d.products.find(x=>x.id===prod.id).stock
+  const suma=d=>d.totals.find(x=>x.day===day).amount
+  const venta={day,id:prod.id,qty:13,quoted:10000,payment:'Nequi',request:nuevo()}
+  await jefe('/sale',venta)
+  const original=await get(),s=original.sales[0]
+  const reabrir={id:s.id,name:'Luna',version:0,total:130000,old:'Nequi',request:nuevo(),recibido:60000,via:'Efectivo'}
+  await cajero('/reopenSale',reabrir,403)
+  await jefe('/reopenSale',{...reabrir,recibido:130001},400)
+  await jefe('/reopenSale',{...reabrir,via:'Fiado'},400)
+  await jefe('/reopenSale',reabrir)
+  await jefe('/reopenSale',reabrir)
+  await jefe('/reopenSale',{...reabrir,request:nuevo()},409)
+  await jefe('/correct',{id:s.id,old:13,qty:0},400)
+  await jefe('/changePayment',{...reabrir,payment:'Tarjeta',request:nuevo()},409)
+  const abierta=await get(),b=abierta.openSales[0]
+  assert.equal(b.origen,s.id)
+  assert.equal(b.abonos[0].importe,60000)
+  assert.equal(stock(abierta),7)
+  assert.deepEqual(abierta.sales,antes.sales)
+  assert.equal(suma(abierta),suma(antes))
+  const campos=b=>({id:b.id,name:b.cliente,version:b.version,cart:JSON.stringify(b.cart.map((l,idx)=>({...l,idx}))),total:b.total,request:nuevo()})
+  const abonar={...campos(b),anticipo:40000,via:'Nequi'}
+  await jefe('/cancelOpenSale',campos(b),400)
+  await jefe('/openSale',{...abonar,anticipo:70001},400)
+  await jefe('/openSale',abonar)
+  await jefe('/openSale',abonar)
+  await jefe('/openSale',{...abonar,request:nuevo()},409)
+  const parcial=await get(),b2=parcial.openSales[0]
+  assert.equal(b2.total-b2.abonos.reduce((n,a)=>n+a.importe,0),30000)
+  await jefe('/openSale',{...campos(b2),cart:JSON.stringify([{...b2.cart[0],idx:0,qty:9}]),total:90000},400)
+  const cierre={...campos(b2),payment:'Fiado'}
+  await jefe('/closeSale',cierre)
+  await jefe('/closeSale',cierre)
+  const final=await get(),f=final.sales[0]
+  assert.equal(f.ticket,s.id)
+  assert.equal(f.abonos.length,2)
+  assert.equal(stock(final),7)
+  assert.equal(suma(final),suma(original))
+  assert.equal(final.debts[0].amount,30000)
+  assert.equal(final.debts.length,antes.debts.length+1)
+  const cambio={id:f.id,total:130000,version:0,old:'Fiado',payment:'Tarjeta',request:nuevo()}
+  await jefe('/changePayment',{...cambio,abono:f.abonos[0].id,anterior:'Efectivo'})
+  await jefe('/changePayment',{...cambio,version:1,request:nuevo()})
+  const pagado=await get()
+  assert.equal(pagado.sales[0].abonos[0].medio,'Tarjeta')
+  assert.deepEqual(pagado.debts,antes.debts)
+  await jefe('/correct',{id:f.id,old:13,qty:9},400)
+  await jefe('/reopenSale',{...reabrir,id:f.id,old:'Tarjeta',version:2,recibido:30000,via:'Tarjeta',request:nuevo()})
+  const cubierta=(await get()).openSales[0]
+  assert.equal(cubierta.abonos.length,3)
+  await jefe('/closeSale',{...campos(cubierta),payment:'Fiado'},400)
+  await jefe('/closeSale',campos(cubierta))
+  const sinSaldo=await get()
+  assert.equal(sinSaldo.sales[0].payment,'Abonos')
+  assert.equal(sinSaldo.sales[0].ticket,s.id)
+  assert.equal(suma(sinSaldo),suma(original))
+  assert.equal(sinSaldo.abonosDia.reduce((n,x)=>n+x.importe,0),130000)
+  assert.equal(stock(sinSaldo),7)
+ })
+ await t.test('Reabrir fiado abonado, añadir otra ronda y fiar solo el saldo',async()=>{
+  const get=()=>jefe('/datos'),antes=await get()
+  const {id,price}=antes.products.find(x=>x.name==='Prueba de producto')
+  const cart=JSON.stringify([{id,qty:2,quoted:price},{id:base.id,qty:1,quoted:base.price}])
+  const total=price*2+base.price
+  await jefe('/sale',{cart,day,payment:'Fiado',name:'Ana',total,request:randomUUID()})
+  const d=await get(),deuda=d.debts[0],venta=d.sales[0]
+  const abono={id:deuda.id,oldname:'Ana',name:'Ana',oldpaid:0,paid:15000,amount:total,oldamount:total}
+  await jefe('/account',abono)
+  const reabrir={id:venta.id,name:'Ana',total,old:'Fiado',version:0,recibido:0,request:randomUUID()}
+  await jefe('/reopenSale',reabrir,409)
+  await jefe('/reopenSale',{...reabrir,wallet:15000})
+  const a=await get(),b=a.openSales[0]
+  assert.deepEqual(a.debts,antes.debts)
+  assert.equal(b.abonos[0].importe,15000)
+  assert.equal(a.abonosTrasladados,antes.abonosTrasladados+15000)
+  await jefe('/account',{...abono,oldpaid:15000,paid:16000},400)
+  const lineas=b.cart.map((l,idx)=>({...l,idx}))
+  lineas.push({id,qty:1,quoted:price})
+  await jefe('/closeSale',{id:b.id,version:b.version,name:b.cliente,cart:JSON.stringify(lineas),total:total+price,payment:'Fiado',request:randomUUID()})
+  const final=await get()
+  assert.equal(final.debts[0].amount,total+price-15000)
+  assert.equal(final.debts.length,antes.debts.length+1)
+  assert.equal(final.sales.filter(x=>x.ticket===venta.ticket).length,3)
+  assert.equal(final.products.find(x=>x.id===id).stock,antes.products.find(x=>x.id===id).stock-3)
+ })
+ await t.test('Cerveza en vaso, clásica y michelada. Precios y presentaciones por unidad',async()=>{
+  const c=usuario()
+  const info=await c('/carta/datos')
+  assert.equal(info.shop.michelada,null)
+  const cerveza=(await jefe('/datos')).products.find(x=>x.category==='Cervezas'&&!x.free)
+  const {id,price}=cerveza
+  await jefe('/product',{...cerveza,stock:12})
+  const pedir=(items,total,estado=200)=>c('/carta/pedido',{...payload,request:randomUUID(),total,
+   cart:JSON.stringify([{id,qty:items.length,price}]),groups:JSON.stringify(items.map(estilo=>({id,extra:[],qty:1,estilo})))},estado)
+  await pedir(['michelada'],price,400)
+  await pedir(['vaso'],price,400)
+  await pedir(['otra'],price,400)
+  const ajuste={active:1,radio:1,wheel:1,michelada:2000}
+  await cajero('/shopSettings',ajuste,403)
+  await jefe('/shopSettings',{...ajuste,michelada:-1},400)
+  await jefe('/shopSettings',ajuste)
+  const total=price*3+2500
+  const nuevo=await pedir(['clasica','vaso','michelada'],total)
+  const orden=nuevo.orders[0]
+  assert.deepEqual(orden.lines.map(l=>l.price),[price,price+500,price+2000])
+  assert.match(orden.lines[1].name,/En vaso/)
+  assert.match((await cajero('/datos')).orders[0].lines[2].name,/Michelada/)
+  await jefe('/manageOrder',{...entrega,id:orden.id})
+  const d=await jefe('/datos'),venta=d.sales.find(l=>l.weborder===orden.id)
+  assert.equal(d.products.find(x=>x.id===id).stock,9)
+  await jefe('/reopenSale',{id:venta.id,old:venta.payment,version:0,total,name:'Prueba',recibido:0,request:randomUUID()})
+  const [b]=(await jefe('/datos')).openSales
+  assert.equal(b.cart.length,3)
+  await jefe('/closeSale',{id:b.id,name:'Prueba',version:b.version,cart:JSON.stringify(b.cart.map((l,idx)=>({...l,idx}))),total,payment:'Tarjeta',request:randomUUID()})
+  assert.equal((await jefe('/datos')).products.find(x=>x.id===id).stock,9)
+  assert.equal((await c('/carta/datos')).orders[0].payment,'Tarjeta')
+  await jefe('/shopSettings',{...ajuste,michelada:''})
+  assert.equal((await c('/carta/datos')).shop.michelada,null)
+ })
  await jefe('/team',{nick:'luz',disable:1})
  await cajero('/datos',null,401)
  await jefe('/logout',{})

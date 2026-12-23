@@ -136,3 +136,12 @@ footer p{margin-top:10px;font-size:.73rem}#sheet .warning{color:#ffadc4;font-siz
 #reserva small{color:#dac4cd;line-height:1.45}
 #reserva button:disabled{opacity:.6}
 @media(max-width:480px){.hero .vip{padding:0 12px;font-size:.82rem;gap:5px}}
+
+.beerChoices{display:grid;gap:9px;margin:14px 0 3px}
+.beerStyle{align-items:center;text-align:left;grid-template-columns:21px minmax(0,1fr) auto;gap:9px;min-height:59px}
+.beerStyle small{display:block;font-size:.8rem;color:#ffd59b;font-weight:400;margin-top:2px}
+.beerStyle i{border-radius:50%;width:20px;height:20px;display:grid;place-items:center;border:1px solid #ffffff4d;font-style:normal}
+.beerStyle[aria-pressed=true] i{background:var(--pink,#de2262);color:white}
+.beerStyle:disabled{opacity:.7}
+.beerStyle:disabled span{font-size:.82rem}
+@media(max-width:360px){.beerStyle{padding:10px 9px;gap:6px;font-size:.92rem}.beerStyle:disabled span{font-size:.73rem}}

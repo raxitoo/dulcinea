@@ -357,12 +357,12 @@ function cuentasAbiertas(){
   if(!data.openSales?.length)return '';
   const lista=data.openSales;
   return `<section class="panel openTabs">
-    <div class="section-top"><h2>Cuentas abiertas <span>${lista.length}</span></h2><b>${money(lista.reduce((n,c)=>n+c.total,0))}</b></div>
-    <p class="muted">Toca una cuenta para agregar productos o cobrar.</p>
+    <div class="section-top"><h2>Cuentas abiertas <span>${lista.length}</span></h2><b>${money(lista.reduce((n,c)=>n+c.total-pagado(c.abonos),0))}</b></div>
+    <p class="muted">Saldo pendiente · Toca una cuenta para agregar productos, abonar o cobrar.</p>
     ${lista.length>4?`<label class="search">${icon('search',18)}<input id="tabSearch" placeholder="Buscar cuenta" aria-label="Buscar cuenta" type="search" autocomplete="off"></label>`:''}
     <div class="openRows">${lista.map(c=>`<button type="button" data-act="resumeSale" data-id="${c.id}">
-      ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${c.day===data.today?'Hoy':short(c.day)} · ${esc(c.clock)}</small></span>
-      <strong>${money(c.total)}</strong>${icon('plus',18)}</button>`).join('')}</div>
+      ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${c.day===data.today?'Hoy':short(c.day)} · ${esc(c.clock)}</small>${c.abonos?.length?`<small>Abonado ${money(pagado(c.abonos))} de ${money(c.total)}</small>`:''}</span>
+      <strong>${money(c.total-pagado(c.abonos))}</strong>${icon('plus',18)}</button>`).join('')}</div>
     <p class="muted" id="tabEmpty" hidden>No encontré esa cuenta.</p>
    </section>`;
 }
@@ -390,7 +390,7 @@ function cardPage() {
     <section class="panel card-info"><h2>Balance de ventas</h2>${periods()}
       <p class="range">${title}</p>
       <dl>${[['Ventas registradas',num(total.entries)],['Unidades vendidas',num(total.units)],['Venta promedio',money(avg(total))]].map(([term,value])=>`<div><dt>${term}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <p class="muted">Incluye ventas fiadas. Los abonos se registran en Wallet y no se suman a las ventas.</p>
+      <p class="muted">Incluye ventas fiadas. Los abonos no se suman otra vez al cerrar una cuenta.</p>
     </section>
     <div class="notice">${icon('info',20)}<span>La tarjeta Visa es un concepto visual. El total muestra ventas, sin fondos disponibles para pagos o retiros.</span></div>
    </div>
@@ -434,14 +434,18 @@ function filteredList(){
      <span>${money(d.paid)}</span><b>${d.paid===d.amount?'Pagada':money(d.amount-d.paid)}</b><span class="more">${icon('edit',17)}</span>
    </button>`).join('')+more;
 }
+const pagado=(a=[])=>a.reduce((n,l)=>n+l.importe,0);
 function medios(){
  const report=new Map();
- for(const r of data.sales)if(r.qty)report.set(r.payment||'Sin clasificar',(report.get(r.payment||'Sin clasificar')||0)+r.price*r.qty);
- dialog('Medios de pago',`<p>${dateText(data.day)} · Ventas registradas</p><dl>${Array.from(report,([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+money(value)+'</dd></div>').join('')}<div><dt>Total sin fiados ni pendientes</dt><dd>${money([...report].reduce((sum,[k,v])=>sum+(['Fiado','Sin clasificar'].includes(k)?0:v),0))}</dd></div></dl><p class="muted">Verifica cada ingreso con su comprobante. Los abonos de cartera se revisan por separado.</p>`);
+ const incluir=(k,v)=>{if(v)report.set(k,(report.get(k)||0)+v)};
+ for(const r of data.sales)incluir(r.payment||'Sin clasificar',r.price*r.qty-pagado(r.abonos));
+ for(const a of data.abonosDia||[])incluir(a.medio,a.importe);
+ for(const [k,v] of report)if(!v)report.delete(k);
+ dialog('Medios de pago',`<p>${dateText(data.day)} · Ventas y abonos</p><dl>${Array.from(report,([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+money(value)+'</dd></div>').join('')}<div><dt>Total sin fiados ni pendientes</dt><dd>${money([...report].reduce((sum,[k,v])=>sum+(['Fiado','Sin clasificar'].includes(k)?0:v),0))}</dd></div></dl><p class="muted">Incluye los abonos de cuentas abiertas en la fecha de recepción. Al cerrar solo se suma el saldo. Los abonos de Wallet se revisan por separado.</p>`);
 }
 function listings(){
   const more=view.page==='inventario'?smallStats([['Productos',num(data.products.length)],['Unidades en stock',num(data.products.reduce((sum,p)=>sum+p.stock,0))],['Por reponer',num(stockAlerts().length)]]):
-    view.page==='cartera'?smallStats([['Saldo pendiente',money(balance())],['Abonos acumulados',money(data.debts.reduce((sum,d)=>sum+d.paid,0))],['Deudas activas',num(data.debts.filter(d=>d.paid<d.amount).length)]]):'';
+    view.page==='cartera'?smallStats([['Saldo pendiente',money(balance())],['Abonos acumulados',money(data.debts.reduce((sum,d)=>sum+d.paid,data.abonosTrasladados||0))],['Deudas activas',num(data.debts.filter(d=>d.paid<d.amount).length)]]):'';
   return `<div class="stack">${more}${view.page==="cartera"&&view.filter!=="paid"?clientsList():""}${view.page==='ventas'?cuentasAbiertas()+'<div>'+action('medios','Medios de pago','wallet')+'</div>':''}<section class="panel records list-page">${filterRow()}<div id="rows">${filteredList()}</div></section></div>`;
 }
 // V3. La barra inferior conserva sus cinco iconos. Herramientas de operación.
@@ -562,6 +566,8 @@ function shopDialog(){
  (caja.demo?'<p class="muted">En la demo puedes simular estas opciones. Para recibir pedidos abre la carta del servidor.</p>':`<a href="${esc(address)}" target="_blank" rel="noopener" class="text-link">Abrir la carta</a><label>Enlace para clientes<input readonly value="${esc(address)}"></label>`)+
  `<label>WhatsApp para reservas VIP<input type="tel" name="vip" value="${esc(state.vip||'')}" maxlength="30" autocomplete="off" placeholder="Celular de la empresa"></label>
  <small class="muted">Este número será público. Para Colombia escribe 10 cifras. Déjalo vacío para desactivar el contacto.</small>
+ ${state.michelada===undefined?'':`<label>Recargo de michelada por cerveza (COP)<input type="number" name="michelada" min="0" step="1" max="100000000" inputmode="numeric" placeholder="Próximamente" value="${state.michelada??''}"></label>
+ <small class="muted">Vacío muestra «Próximamente». Escribe el valor adicional para activarla. En vaso suma $500 y la clásica conserva su precio.</small>`}
  <label>Pedidos de la carta<select name="active"><option value="0">En pausa</option><option value="1" ${state.active?'selected':''}>Recibir pedidos</option></select></label><label>Ruleta de descuentos<select name="wheel"><option value="0">Desactivada</option><option value="1" ${state.wheel?'selected':''}>Activada · 5, 10 o 15 %</option></select></label>
  ${caja.demo||state.radio===undefined?'':`<label>Promociones de Dulcinea Radio<select name="radio"><option value="0">En pausa</option><option value="1" ${state.radio?'selected':''}>Habilitar 15 promociones</option></select></label><small class="muted">Un canje por navegador y un cupo por promoción al día. Incluye un granizado de 10 oz gratis. No se acumula con la ruleta.</small>`}
  <small class="muted">Un giro por navegador y día de Colombia. Solo descuenta granizados. Revisa precios, disponibilidad, fotos y las condiciones de tu promoción antes de activar.</small>`,'Guardar'));
@@ -697,7 +703,23 @@ function nonce(){
 }
 function saleDialog(bill=null){
   const canHold=data.admin&&Array.isArray(data.openSales);
-  const saved=bill?.cart||[];
+  const saved=bill?.cart||[],deposits=bill?.abonos||[],paid=pagado(deposits);
+  const allowDeposit=canHold&&!!data.walletVentas;
+  const depositPanel=allowDeposit?`<section id="depositPanel" hidden>
+   <div class="sumTab"><div>Consumo<b id="consumo"></b></div><div>Abonado<b id="abonado"></b></div><div>Pendiente<b id="pendiente"></b></div></div>
+   ${deposits.length?`<details class="pastPayments"><summary>Abonos registrados · ${deposits.length}</summary>
+    ${deposits.map(a=>`<div class="payRecord"><div><b>${money(a.importe)}</b><small>${a.medio==='Wallet'?'Traslado de Wallet':dateText(a.day)+' · '+esc(a.clock||'')}</small></div>
+     ${a.medio==='Wallet'?'<span>Wallet</span>':`<select aria-label="Medio del abono de ${money(a.importe)}" data-deposit="${a.id}">${metodoOptions(a.medio)}</select>`}</div>`).join('')}
+   </details>`:''}
+   ${hidden('ajustes','[]')}
+   <button id="newDeposit" type="button" aria-expanded="false" aria-controls="depositFields">${icon('plus',17)} Agregar abono</button>
+   <div id="depositFields" hidden>
+    <label>Valor del abono (COP)<input type="number" name="anticipo" min="1" step="1" inputmode="numeric" placeholder="Ej. 100000" disabled required></label>
+    <label>Medio del abono<select name="via" disabled required><option value="">Elige el medio</option>${metodoOptions()}</select></label>
+    <small class="muted">El abono se registra al guardar la cuenta.</small>
+   </div>
+   <p id="depositError" role="alert" hidden></p>
+  </section>`:'';
   const products=new Map(data.products.map(p=>[p.id,{...p}]));
   // Las existencias del servidor ya excluyen lo reservado por esta cuenta.
   for(const l of saved)products.get(l.id).stock+=l.qty;
@@ -710,11 +732,12 @@ function saleDialog(bill=null){
      <button type="button" data-hold="yes">${icon('user',17)}${bill?'Seguir abierta':'Dejar abierta'}</button>
      ${bill?'<button type="button" data-hold="fiado">Pasar a fiado</button>':''}
    </div>`:'';
-  dialog(bill?'Cuenta #'+bill.id:'Nueva venta',`<form data-type="sale">
+  dialog(bill?(bill.origen?'Venta #'+bill.origen+' · Abierta':'Cuenta #'+bill.id):'Nueva venta',`<form data-type="sale">
     ${nonce()}${hidden('cart','[]')}${hidden('total',0)}
     ${bill?hidden('id',bill.id)+hidden('version',bill.version):''}
     ${modes}
     <label id="customer" hidden><span>Nombre del cliente</span><input maxlength="100" name="name" value="${esc(bill?.cliente||'')}" placeholder="Ej. Laura · Mesa 3" autocomplete="off" disabled></label>
+    ${depositPanel}
     <div class="salePicker">
      <div class="search saleSearch">
       ${icon('search',20)}<input type="search" id="saleQuery" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar producto" aria-label="Buscar producto para agregar" aria-controls="saleResults">
@@ -733,7 +756,7 @@ function saleDialog(bill=null){
       <label>Medio de pago<select name="payment" required>${bill?'<option value="">Elige el medio</option>':''}${[...paymentMethods,'Fiado'].map(t=>'<option>'+t+'</option>').join('')}</select></label>
     </div>
     <div id="payQR" hidden></div>
-    ${bill?action('cancelTab','Cancelar cuenta','trash','text-link cancelTab',`data-id="${bill.id}"`):''}
+    ${bill&&!bill.pedido&&!paid?action('cancelTab','Cancelar cuenta','trash','text-link cancelTab',`data-id="${bill.id}"`):''}
     <small class="muted" id="saleHint"></small>
     <p class="warning" role="alert" hidden></p>
     <div class="checkout"><div><span>Total</span><strong aria-live="polite"></strong></div><button type="submit" class="primary" disabled>${icon('check',18)} Guardar venta</button></div>
@@ -742,7 +765,22 @@ function saleDialog(bill=null){
   const area=$('#saleExtras',f),shortcuts=$('.bowlPick',f),browse=$('#browse',f),lines=$('#saleLines',f);
   const warning=$('.warning',f),submit=$('[type=submit]',f);
   const cart=saved.map(({id,qty,quoted,extras},idx)=>({id,qty,quoted,extras,idx}));
-  let pending=null,hold=!!bill;
+  let pending=null,hold=!!bill,adding=false;
+  const customerPanel=$('#customer',f),depositsPanel=$('#depositPanel',f);
+  const entering=()=>adding&&(hold||bill);
+  const due=()=>Number(f.elements.total.value)-paid-(entering()?Number(f.elements.anticipo.value):0);
+  if(depositsPanel){
+    $('#newDeposit',f).onclick=()=>{
+      adding=!adding;
+      payment();
+      if(adding)f.elements.anticipo.focus();
+    };
+    f.elements.anticipo.oninput=()=>{warning.hidden=true;payment()};
+    depositsPanel.addEventListener('change',()=>{
+      const cambios=[...f.querySelectorAll('[data-deposit]')].map(x=>({id:+x.dataset.deposit,medio:x.value})).filter(x=>deposits.some(a=>a.id===x.id&&a.medio!==x.medio));
+      f.elements.ajustes.value=JSON.stringify(cambios);
+    });
+  }
   const priceNow=l=>l.extras.reduce((v,id)=>v+products.get(id).price,products.get(l.id).price);
   function available(p){
     return p.free?Infinity:p.stock-cart.reduce((n,l)=>n+(l.id===p.id?l.qty:0),0);
@@ -752,7 +790,7 @@ function saleDialog(bill=null){
     warning.scrollIntoView({block:'nearest'});
   }
   function ready(){
-    submit.disabled=submitting||!cart.length||!!pending||!results.hidden||!!(bill&&!hold&&!f.elements.payment.value);
+    submit.disabled=submitting||!cart.length||!!pending||!results.hidden||!!(bill&&!hold&&due()>0&&!f.elements.payment.value)||due()<0;
   }
   function showResults(open){
     results.hidden=!open;
@@ -772,30 +810,55 @@ function saleDialog(bill=null){
     results.scrollTop=0;
   }
   function payment(){
-    const method=f.elements.payment.value,credit=!hold&&method==='Fiado',qr=$('#payQR',f);
-    const named=hold||!!bill||credit;
+    const saldo=due(),covered=bill&&saldo<=0,total=+f.elements.total.value;
+    const select=f.elements.payment,qr=$('#payQR',f);
+    if(covered&&select.value==='Fiado')select.value='';
+    const method=select.value,credit=!hold&&method==='Fiado',named=hold||!!bill||credit;
+    const split=paid>0||entering();
     f.dataset.operation=hold?'openSale':bill?'closeSale':'sale';
     const mode=hold?'yes':bill&&credit?'fiado':'no';
-    for(const btn of f.querySelectorAll('[data-hold]'))btn.setAttribute('aria-pressed',String(btn.dataset.hold===mode));
-    $('.saleFields',f).hidden=hold;
-    for(const el of f.querySelectorAll('.saleFields input,.saleFields select'))el.disabled=hold;
-    if(bill){
-      // El medio de pago se elige explícitamente, antes de confirmar el cierre.
-      $('#customer',f).after($('.saleFields',f),qr);
-    }else if(hold){
-      $('.salePicker',f).before($('#customer',f));
-    }else{
-      qr.after($('#customer',f));
+    for(const btn of f.querySelectorAll('[data-hold]')){
+      btn.setAttribute('aria-pressed',String(btn.dataset.hold===mode));
+      if(btn.dataset.hold==='fiado')btn.disabled=!!covered;
     }
-    $('.checkout span',f).textContent=hold?'Pendiente':method?'Total · '+method:'Total';
-    submit.innerHTML=icon('check',18)+(hold?(bill?' Guardar cambios':' Abrir cuenta'):bill&&credit?' Confirmar fiado':bill?' Cerrar cuenta':' Guardar venta');
-    qr.innerHTML=hold?'':qrMarkup(method);qr.hidden=!qr.innerHTML;
-    $('#customer',f).hidden=!named;
+    const fields=$('.saleFields',f);
+    fields.hidden=!!(hold||covered);
+    for(const el of fields.querySelectorAll('input,select'))el.disabled=fields.hidden;
+    if(bill){
+      if(fields.parentNode!==f||fields.nextElementSibling!==qr||qr.nextElementSibling!==$('.salePicker',f)){
+        (depositsPanel||customerPanel).after(fields,qr);
+      }
+    }else if(hold){
+      if(customerPanel.nextElementSibling!==(depositsPanel||$('.salePicker',f))) (depositsPanel||$('.salePicker',f)).before(customerPanel);
+    }else if(qr.nextElementSibling!==customerPanel)qr.after(customerPanel);
+    if(depositsPanel){
+      depositsPanel.hidden=!hold&&!bill;
+      const open=!!entering();
+      const deposit=$('#newDeposit',f);
+      $('#depositFields',f).hidden=!open;
+      f.elements.anticipo.disabled=f.elements.via.disabled=!open;
+      f.elements.anticipo.max=Math.max(0,total-paid);
+      deposit.hidden=(!hold&&!open)||(!open&&total===paid&&total>0);
+      deposit.setAttribute('aria-expanded',String(open));
+      deposit.innerHTML=open?icon('minus',17)+' Quitar nuevo abono':icon('plus',17)+' Agregar abono';
+      $('#consumo',f).textContent=money(total);
+      $('#abonado',f).textContent=money(total-saldo);
+      $('#pendiente',f).textContent=money(Math.max(0,saldo));
+      $('#depositError',f).hidden=saldo>=0;
+      $('#depositError',f).textContent=saldo<0?'Los abonos superan el consumo en '+money(-saldo)+'. Revisa los valores.':'';
+    }
+    $('.checkout span',f).textContent=hold?'Pendiente':covered?'Saldo cubierto':split?(credit?'A fiado':'Por cobrar'):method?'Total · '+method:'Total';
+    $('.checkout strong',f).textContent=money(Math.max(0,saldo));
+    submit.innerHTML=icon('check',18)+(hold?(bill?(entering()?' Guardar abono':' Guardar cambios'):' Abrir cuenta'):bill&&credit?' Confirmar fiado':bill?' Cerrar cuenta':' Guardar venta');
+    qr.innerHTML=hold||covered?'':qrMarkup(method);qr.hidden=!qr.innerHTML;
+    customerPanel.hidden=!named;
     $('#customer span',f).textContent=credit&&!bill?'¿A quién se le fía?':'Nombre del cliente';
     const name=f.elements.namedItem('name');
     name.disabled=!named;name.required=named;ready();
     $('#saleHint',f).textContent=hold?'Se reserva el inventario. El total entra en ventas al cerrar la cuenta.':
-      credit?'Se creará un solo fiado por el total.':bill?'Verifica el pago. El total se registrará hoy como una sola venta.':'Verifica el pago antes de guardar la venta.';
+      covered?'Los abonos cubren la cuenta. Puedes cerrarla sin cobrar otra vez.':
+      credit?'Se creará un solo fiado por '+money(Math.max(0,saldo))+' en Wallet.':
+      bill?'Verifica el pago de '+money(Math.max(0,saldo))+'. El total se registrará hoy en una sola venta.':'Verifica el pago antes de guardar la venta.';
   }
   function totals(){
     const count=cart.reduce((n,l)=>n+l.qty,0);
@@ -803,8 +866,7 @@ function saleDialog(bill=null){
     const total=cart.reduce((n,l)=>n+l.qty*l.quoted,0);
     f.elements.total.value=total;
     f.elements.cart.value=JSON.stringify(cart);
-    $('.checkout strong',f).textContent=money(total);
-    ready();
+    payment();
   }
   function lineName(l){
     if(l.idx!==undefined)return saved[l.idx].name;
@@ -814,7 +876,7 @@ function saleDialog(bill=null){
     warning.hidden=true;
     lines.innerHTML=cart.map((l,i)=>{
       const p=products.get(l.id),label=esc(lineName(l));
-      const limit=l.idx!==undefined&&priceNow(l)!==l.quoted?saved[l.idx].qty:Infinity;
+      const limit=l.idx!==undefined&&(saved[l.idx].especial||priceNow(l)!==l.quoted)?saved[l.idx].qty:Infinity;
       const max=Math.min(l.qty+available(p),limit,Math.floor(1e9/l.quoted));
       return `<div class="saleItem" data-index="${i}">
        <div class="saleCaption"><b>${label}</b>${tool('removeLine','trash','Quitar '+label)}</div>
@@ -839,7 +901,7 @@ function saleDialog(bill=null){
     const invalid=lines.querySelector('input:invalid');
     if(invalid){showResults(false);invalid.reportValidity();return}
     if(+f.elements.total.value+quoted>1e9)return notice('Divide la venta en dos operaciones.');
-    const same=cart.find(l=>l.id===p.id&&l.quoted===quoted&&l.extras.join()===extras.join());
+    const same=cart.find(l=>!saved[l.idx]?.especial&&l.id===p.id&&l.quoted===quoted&&l.extras.join()===extras.join());
     if(same)same.qty++;
     else if(cart.length>=50)return notice('El carrito admite hasta 50 líneas.');
     else cart.unshift({id:p.id,qty:1,extras,quoted});
@@ -911,7 +973,7 @@ function saleDialog(bill=null){
   f.addEventListener('submit',e=>{
     if(submit.disabled||!cart.length||pending||!results.hidden){e.preventDefault();e.stopPropagation()}
   });
-  render();payment();
+  render();
 }
 function photoEditor(p){
  const has=!!p?.photo;
@@ -972,35 +1034,86 @@ function productDialog(p){
 function paymentGroup(s){
   return data.sales.filter(l=>s.weborder?l.weborder===s.weborder:(l.ticket??l.id)===(s.ticket??s.id));
 }
+function pagoVenta(s,withFields=true){
+  const lines=paymentGroup(s).slice().sort((a,b)=>a.id-b.id),head=lines[0];
+  const value=lines.reduce((n,l)=>n+l.qty*l.price,0);
+  const parts=lines.flatMap(l=>l.abonos||[]),balance=value-pagado(parts);
+  const order=s.weborder&&data.orders.find(o=>o.id===s.weborder);
+  const wallet=data.walletVentas?.[head.id],name=wallet?.name||s.cliente||order?.alias||'';
+  const title=s.weborder?'Pedido #'+s.weborder:'Venta #'+(s.ticket??s.id);
+  const fields=withFields&&nonce()+hidden('id',head.id)+hidden('version',head.revision_pago)+hidden('total',value)+hidden('old',head.payment);
+  return {value,parts,balance,head,title,fields,name,wallet};
+}
 function paymentButton(s){
   if(!data.admin||s.revision_pago==null||!paymentGroup(s).some(l=>l.qty*l.price>0))return '';
-  return action('changePayment','Cambiar medio de pago','wallet','subtle editPayment',`data-id="${s.id}"`);
+  const {parts,balance}=pagoVenta(s,false),attr=`data-id="${s.id}"`;
+  const edit=balance||parts.some(a=>a.medio!=='Wallet')?action('changePayment','Cambiar medio de pago','wallet','subtle editPayment',attr):'';
+  const resumen=parts.length?`<dl>${parts.map(a=>`<div><dt>Abono · ${esc(a.medio)}</dt><dd>${money(a.importe)}</dd></div>`).join('')}${balance?`<div><dt>${esc(s.payment)}</dt><dd>${money(balance)}</dd></div>`:''}</dl>`:'';
+  return resumen+(data.walletVentas?action('reopenSale','Reabrir como cuenta','cart','subtle editPayment reopen',attr):'')+edit;
+}
+function metodoOptions(selected,options=paymentMethods){
+  return options.map(m=>`<option ${m===selected?'selected':''}>${esc(m)}</option>`).join('');
+}
+function reopenSale(s){
+  const {value,parts,balance,head,title,fields,name,wallet}=pagoVenta(s);
+  const anterior=pagado(parts)+(wallet?.paid||0);
+  const preguntar=!wallet&&balance>0;
+  dialog('Reabrir como cuenta',form('reopenSale',fields+hidden('origen',head.ticket)+hidden('wallet',wallet?.paid||0)+
+    `<div class="section-top"><b>${title}</b><strong>${money(value)}</strong></div>`+
+    nameField('Nombre del cliente',name)+
+    (anterior?`<small class="muted">Se conservan ${money(anterior)} de abonos anteriores.</small>`:'')+
+    (preguntar?`<label>¿Cuánto recibiste de los ${money(balance)} registrados en ${esc(head.payment)}?
+      <select name="modo" required><option value="">Elige una opción</option>
+      <option value="all">Todo · Conservar como abono</option>${balance>1?'<option value="part">Solo una parte</option>':''}
+      <option value="none">Nada · Dejar pendiente</option></select></label>
+      <label hidden>Valor recibido (COP)<input type="number" name="parcial" min="1" max="${balance-1}" step="1" inputmode="numeric" required disabled></label>
+      <label hidden>Medio del abono<select name="via" disabled required>${metodoOptions(head.payment)}</select></label>`:'')+
+     hidden('recibido',0)+`<div class="section-top" id="reopenDue"><b>Saldo pendiente</b><strong></strong></div>
+     <small class="muted">${wallet?'El saldo saldrá de Wallet y quedará en la cuenta abierta. ':''}Se retirará de las ventas de ${dateText(s.day)} y contará el día que vuelvas a cerrarla. Los productos conservarán su precio.</small>`,'Reabrir cuenta'));
+  const f=$('form[data-type=reopenSale]',modal),e=f.elements;
+  function preview(){
+    const mode=e.modo?.value,amount=mode==='all'?balance:mode==='part'?Number(e.parcial.value):0;
+    if(preguntar){
+      e.parcial.disabled=e.parcial.closest('label').hidden=mode!=='part';
+      e.via.disabled=e.via.closest('label').hidden=mode!=='all'&&mode!=='part';
+    }
+    e.recibido.value=amount;
+    $('#reopenDue strong').textContent=preguntar&&(!mode||mode==='part'&&!e.parcial.validity.valid)?'—':money(value-anterior-amount);
+  }
+  f.oninput=f.onchange=preview;preview();
 }
 function changePayment(s){
   if(!s||!data.admin||s.revision_pago==null)return;
-  const lines=paymentGroup(s),value=lines.reduce((n,l)=>n+l.qty*l.price,0);
-  const order=s.weborder&&data.orders.find(o=>o.id===s.weborder);
-  const title=s.weborder?'Pedido #'+s.weborder:'Venta #'+(s.ticket??s.id);
-  const prev=s.payment;
-  const options=[...paymentMethods,'Fiado'].filter(x=>x!==prev);
-  dialog('Cambiar medio de pago',form('changePayment',nonce()+hidden('id',s.id)+hidden('version',s.revision_pago)+hidden('total',value)+hidden('old',prev)+
+  const {value,parts,balance,title,fields,name}=pagoVenta(s);
+  const targets=[...(balance?[{medio:s.payment,importe:balance}]:[]),...parts.filter(a=>a.medio!=='Wallet')];
+  const selector=parts.length?`<label>Pago a corregir<select id="payTarget">${targets.map((a,i)=>`<option value="${i}">${a.id?'Abono':'Saldo'} · ${money(a.importe)} · ${esc(a.medio)}</option>`).join('')}</select></label>`:'';
+  dialog('Cambiar medio de pago',form('changePayment',fields+
     `<div class="section-top"><b>${title}</b><strong>${money(value)}</strong></div>
-     <span>Medio actual · <b>${esc(prev||'Sin medio')}</b></span>
-     <label>Nuevo medio de pago<select name="payment" required><option value="">Elige el medio</option>${options.map(x=>'<option>'+x+'</option>').join('')}</select></label>
-     <div id="newDebtor" hidden>${nameField('Nombre del cliente',s.cliente||order?.alias||'')}</div>
+     ${selector}<div id="paymentPart"></div>
+     <label>Nuevo medio de pago<select name="payment" required></select></label>
+     <div id="newDebtor" hidden>${nameField('Nombre del cliente',name)}</div>
      <p class="muted" id="paymentHint" aria-live="polite"></p>`,'Guardar cambio'));
-  const f=$('form[data-type=changePayment]',modal),name=f.elements.namedItem('name');
+  const f=$('form[data-type=changePayment]',modal),customer=f.elements.namedItem('name');
+  const choice=$('#payTarget',f),current=()=>targets[choice?.value||0];
   function update(){
-    const credit=f.elements.payment.value==='Fiado';
-    $('#newDebtor',f).hidden=!credit;name.disabled=!credit;
+    const credit=f.elements.payment.value==='Fiado',a=current();
+    $('#newDebtor',f).hidden=!credit;customer.disabled=!credit;
     $('.warning',f).hidden=true;
     $('[type=submit]',f).textContent=credit?'Pasar a fiado':'Guardar cambio';
-    $('#paymentHint',f).textContent=credit?
-      'Se creará un solo fiado por '+money(value)+' en Wallet. Este valor dejará de figurar como cobrado.':
-      prev==='Fiado'?'Si aún no hay abonos, el saldo se retirará de Wallet. Verifica que recibiste el total.':
-      'El cambio se aplica a todo el '+(s.weborder?'pedido':'comprobante')+'. Solo corrige el registro. Verifica el pago recibido.';
+    $('#paymentHint',f).textContent=a.id?'Solo cambiará el medio de este abono.':credit?
+      'Se creará un solo fiado por '+money(balance)+' en Wallet. Los abonos se conservan.':
+      s.payment==='Fiado'?'Si aún no hay abonos en Wallet, se retirará la deuda. Verifica que recibiste el saldo.':
+      'Se corregirá el registro de '+money(balance)+'. Verifica el pago recibido.';
   }
-  f.elements.payment.onchange=update;update();
+  function options(){
+    const a=current();
+    $('#paymentPart',f).innerHTML=(a.id?hidden('abono',a.id)+hidden('anterior',a.medio):'')+
+      `<span>Medio actual · <b>${esc(a.medio||'Sin medio')}</b></span>`;
+    f.elements.payment.innerHTML='<option value="">Elige el medio</option>'+metodoOptions('',(a.id?paymentMethods:[...paymentMethods,'Fiado']).filter(x=>x!==a.medio));
+    update();
+  }
+  if(choice)choice.onchange=options;
+  f.elements.payment.onchange=update;options();
 }
 function correction(s){
   if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+paymentButton(s)+pageButton('pedidos','Ver pedidos','bag'));
@@ -1074,7 +1187,7 @@ function go(page,day=data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={reopenSale:'Venta reabierta',changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -1096,7 +1209,7 @@ modal.addEventListener('submit',async e=>{
     warning.hidden=false;f.dataset.confirmed='yes';submit.textContent='Confirmar anulación';return;
   }
   warning.hidden=true;submitting=true;submit.disabled=true;
-  if(type==='sale'||type==='changePayment')f.inert=true;
+  if(['reopenSale','sale','changePayment'].includes(type))f.inert=true;
   try {
     if(type==='product'&&f.dataset.photo)fields.image=f.dataset.photo;
     if(type==='paycode'&&fields.remove!=='1'){
@@ -1107,15 +1220,19 @@ modal.addEventListener('submit',async e=>{
     await caja.save(op,fields);
     modal.close();
     resetFilters();
-    const showTabs=op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
+    const showTabs=op==='reopenSale'||op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
     const page=showTabs&&!['resumen','ventas'].includes(view.page)?'ventas':view.page;
     const fiado=fields.payment==='Fiado'&&['changePayment','closeSale','manageOrder','sale'].includes(op);
     await load(showTabs?null:fields.day||data.day,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
+    if(op==='reopenSale'){
+      const bill=data.openSales?.find(c=>c.origen===+fields.origen);
+      if(bill&&!modal.open)saleDialog(bill);
+    }
   } catch(err){
     warning.hidden=false;
     warning.textContent=err.message==='Failed to fetch'?'Se perdió la conexión. Verifica el registro antes de intentar de nuevo.':err.message;
     warning.scrollIntoView({block:'nearest'});
-  } finally {submitting=false;submit.disabled=false;if(type==='sale'||type==='changePayment')f.inert=false}
+  } finally {submitting=false;submit.disabled=false;if(['reopenSale','sale','changePayment'].includes(type))f.inert=false}
 });
 modal.addEventListener('input',e=>{
   if(e.target.form?.dataset.type==='correct'){
@@ -1188,12 +1305,15 @@ document.addEventListener('click',async e=>{
     case 'product': productDialog();break;
     case 'editProduct':productDialog(data.products.find(p=>p.id===+id));break;
     case 'editSale': openReceipt(+id);break;
+    case 'reopenSale':
     case 'changePayment':{
       const f=el.form;
       if(f?.dataset.type==='correct'&&f.elements.qty.value!==f.elements.old.value){
         const w=$('.warning',f);w.hidden=false;w.textContent='Guarda primero la cantidad o vuelve al valor anterior.';return;
       }
-      changePayment(data.sales.find(l=>l.id===+id));break;
+      const row=data.sales.find(l=>l.id===+id);
+      if(row)(act==='reopenSale'?reopenSale:changePayment)(row);
+      break;
     }
     case 'editLine': correction(data.sales.find(s=>s.id===+id));break;
     case 'account': accountDialog(data.debts.find(d=>d.id===+id));break;

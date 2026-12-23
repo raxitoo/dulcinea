@@ -1,3 +1,4 @@
+import {comprobarVenta,abonado} from './pagos.mjs'
 import {exigir,numero,texto,lista,validarId,sha} from './base.mjs'
 import {insertarVenta,moverStock,verificarExtra} from './pedidos.mjs'
 import {medios} from './lectura.mjs'
@@ -11,7 +12,7 @@ export async function cotizar(q,p,previas=[]){
  const lineas=filas.map(f=>{
   exigir(f&&typeof f==='object'&&!Array.isArray(f))
   if(p.cart!==undefined)exigir(['id','qty','quoted'].every(k=>Number.isInteger(f[k]))&&(!Object.hasOwn(f,'extras')||(Array.isArray(f.extras)&&f.extras.every(Number.isInteger))))
-  const id=numero(f.id,1),qty=numero(f.qty,1),quoted=numero(f.quoted,1)
+  const id=numero(f.id,1),qty=numero(f.qty,1),quoted=numero(f.quoted,f.idx===undefined?1:0)
   const extras=lista(f.extras??[],10).map(x=>numero(x,1))
   exigir(new Set(extras).size===extras.length,'Adicional repetido.')
   ids.add(id)
@@ -33,6 +34,7 @@ export async function cotizar(q,p,previas=[]){
   total+=quoted*qty
   exigir(total<=1e9,'Revisa el precio y las unidades. Divide la venta en dos operaciones.')
   if(previa&&qty<=previa.qty)return {...previa,qty}
+  exigir(!previa?.especial,'Agrega las unidades nuevas por separado.')
   const prod=catalogo.get(id)
   let {price,name,cost,ref}=prod
   exigir(price>0,'Falta el precio.')
@@ -58,16 +60,43 @@ async function reservar(q,antes,despues){
  for(const [id,delta] of cambios)if(delta)await moverStock(q,id,delta)
 }
 
-export async function cuentaAbierta(q,op,p,actor,day,clock){
- // cambioCaja ya comprobó el rol y bloqueó tienda dentro de la transacción.
- const req=validarId(p.request)
- const huella=sha(JSON.stringify([op,actor,p.id,p.version,p.name,p.cart,p.total,p.payment]))
- const [repetida]=await q('SELECT huella FROM operaciones_cuenta WHERE request=$1',req)
- if(repetida){
-  exigir(repetida.huella===huella,'Esta operación ya se guardó. Actualiza la pantalla.',409)
-  return
+async function ingresar(q,cuenta,importe,medio,day,clock,actor){
+ await q('INSERT INTO abonos_cuenta(cuenta,importe,medio,day,clock,actor) VALUES($1,$2,$3,$4,$5,$6)',cuenta,importe,medio,day,clock,actor)
+}
+
+async function reabrir(q,p,actor,day,clock){
+ const {venta,filas,abonos,saldo,deuda,total}=await comprobarVenta(q,p)
+ const nombre=texto(p.name),origen=venta.ticket??venta.id
+ // El pago previo puede ser real, parcial o un registro equivocado. No se infiere.
+ const recibido=numero(p.recibido,0,deuda?0:saldo)
+ if(recibido)exigir(medios.includes(p.via),'Selecciona el medio del abono.')
+ const lineas=filas.filter(l=>l.qty>0).map(l=>({
+  id:l.product,qty:l.qty,quoted:l.price,name:l.name,cost:l.cost,ref:l.ref,
+  extras:[],especial:!!l.weborder||l.name.includes(' + ')
+ }))
+ exigir(lineas.length<=50&&lineas.every(l=>l.id),'Revisa las referencias de la venta.')
+ // Las únicas líneas gratuitas admitidas son premios de granizado ya entregados.
+ for(const l of lineas)if(l.quoted===0){
+  const [producto]=await q('SELECT category FROM productos WHERE id=$1',l.id)
+  exigir(venta.weborder&&producto?.category==='Granizados','Revisa el premio del pedido.')
+  l.category=producto.category
  }
- exigir(!(await q('SELECT 1 FROM ventas WHERE request=$1',req)).length,'Esta venta ya se registró. Actualiza la pantalla.',409)
+ const [cuenta]=await q(`INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,origen,pedido)
+  VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,origen,venta.weborder)
+ // Las unidades ya se descontaron al vender. Ahora pasan a estar reservadas.
+ await q('UPDATE ventas SET en_cuenta=$1 WHERE id=ANY($2::integer[])',cuenta.id,filas.map(l=>l.id))
+ if(abonos.length)await q('UPDATE abonos_cuenta SET cuenta=$1,venta=NULL WHERE venta=$2',cuenta.id,venta.id)
+ if(deuda){
+  exigir(numero(p.wallet??0)===deuda.paid,'Los abonos cambiaron. Actualiza la venta.',409)
+  await q('UPDATE fiados SET traslado=$1 WHERE id=$2',cuenta.id,deuda.id)
+  // Wallet solo conserva un acumulado. No inventar medio ni fecha de cobro.
+  if(deuda.paid)await ingresar(q,cuenta.id,deuda.paid,'Wallet',day,null,actor)
+ }
+ if(recibido)await ingresar(q,cuenta.id,recibido,p.via,venta.day,venta.clock,actor)
+}
+
+async function guardar(q,op,p,actor,day,clock){
+ if(op==='reopenSale')return reabrir(q,p,actor,day,clock)
  let cuenta
  if(p.id!==undefined||op!=='openSale'){
   const [fila]=await q('SELECT * FROM cuentas_abiertas WHERE id=$1 FOR UPDATE',numero(p.id,1))
@@ -75,31 +104,61 @@ export async function cuentaAbierta(q,op,p,actor,day,clock){
   cuenta=fila
  }
  const previas=cuenta?.lineas??[]
+ const abonos=cuenta?await q('SELECT * FROM abonos_cuenta WHERE cuenta=$1 AND venta IS NULL ORDER BY id FOR UPDATE',cuenta.id):[]
  if(op==='cancelOpenSale'){
+  exigir(!abonos.length&&!cuenta.pedido,'No se puede cancelar una cuenta con abonos o con un pedido ya entregado.')
   await reservar(q,previas,[])
- }else{
-  const nombre=texto(p.name)
-  exigir(p.cart!==undefined,'Revisa el carrito.')
-  const {lineas,total}=await cotizar(q,p,previas)
-  await reservar(q,previas,lineas)
-  if(op==='openSale'){
-   if(cuenta){
-    await q('UPDATE cuentas_abiertas SET cliente=$1,lineas=$2,total=$3,version=version+1 WHERE id=$4',nombre,JSON.stringify(lineas),total,cuenta.id)
-   }else{
-    await q('INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock) VALUES($1,$2,$3,$4,$5)',nombre,JSON.stringify(lineas),total,day,clock)
-   }
+  return q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta.id)
+ }
+ const nombre=texto(p.name)
+ exigir(p.cart!==undefined,'Revisa el carrito.')
+ const {lineas,total}=await cotizar(q,p,previas)
+ const anticipo=p.anticipo?numero(p.anticipo,1):0
+ if(anticipo)exigir(medios.includes(p.via),'Elige cómo recibiste el abono.')
+ const saldo=total-abonado(abonos)-anticipo
+ exigir(saldo>=0,'El total no puede ser menor que lo abonado. Revisa el importe y los productos.')
+ const ajustes=lista(p.ajustes??[],abonos.length)
+ for(const cambio of ajustes){
+  const a=abonos.find(a=>a.id===cambio?.id)
+  exigir(a&&medios.includes(a.medio)&&medios.includes(cambio.medio),'Revisa el medio del abono.')
+  await q('UPDATE abonos_cuenta SET medio=$1 WHERE id=$2',cambio.medio,a.id)
+ }
+ await reservar(q,previas,lineas)
+ if(op==='openSale'){
+  if(cuenta){
+   await q('UPDATE cuentas_abiertas SET cliente=$1,lineas=$2,total=$3,version=version+1 WHERE id=$4',nombre,JSON.stringify(lineas),total,cuenta.id)
   }else{
-   exigir([...medios,'Fiado'].includes(p.payment),'Revisa el medio de pago.')
-   let ticket=null
-   const clave='cuenta:'+cuenta.id
-   for(const [i,l] of lineas.entries()){
-    const fila=await insertarVenta(q,{actor,day,clock,req:i?clave+':'+i:clave,prod:l,qty:l.qty,price:l.quoted,
-     name:l.name,payment:p.payment,ticket,cliente:nombre,cuenta:cuenta.id})
-    ticket??=fila
-   }
-   if(p.payment==='Fiado')await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',day,nombre,total,actor,'sale:'+clave)
+   ;[cuenta]=await q('INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock) VALUES($1,$2,$3,$4,$5) RETURNING id',nombre,JSON.stringify(lineas),total,day,clock)
   }
  }
- if(op!=='openSale')await q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta.id)
+ if(anticipo)await ingresar(q,cuenta.id,anticipo,p.via,day,clock,actor)
+ if(op==='openSale')return
+ const payment=saldo?p.payment:'Abonos'
+ exigir(saldo?[...medios,'Fiado'].includes(payment):p.payment!=='Fiado','Revisa el saldo y el medio de pago.')
+ let ticket=cuenta.origen,primera
+ const clave='cuenta:'+cuenta.id
+ for(const [i,l] of lineas.entries()){
+  const fila=await insertarVenta(q,{actor,day,clock,req:i?clave+':'+i:clave,prod:l,qty:l.qty,price:l.quoted,
+   name:l.name,payment,ticket,cliente:nombre,cuenta:cuenta.id,order:cuenta.pedido})
+  ticket??=fila
+  primera??=fila
+ }
+ await q('UPDATE abonos_cuenta SET venta=$1 WHERE cuenta=$2 AND venta IS NULL',primera,cuenta.id)
+ if(payment==='Fiado')await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',day,nombre,saldo,actor,'sale:'+clave)
+ if(cuenta.pedido)await q("UPDATE pedidos SET contenido=jsonb_set(contenido,'{payment}',to_jsonb($1::text)) WHERE id=$2",payment,cuenta.pedido)
+ await q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta.id)
+}
+
+export async function cuentaAbierta(q,op,p,actor,day,clock){
+ const req=validarId(p.request)
+ const extra=[p.old,p.recibido,p.wallet,p.anticipo,p.via,p.ajustes]
+ const huella=sha(JSON.stringify([op,actor,p.id,p.version,p.name,p.cart,p.total,p.payment,...(extra.every(x=>x===undefined)?[]:extra)]))
+ const [repetida]=await q('SELECT huella FROM operaciones_cuenta WHERE request=$1',req)
+ if(repetida){
+  exigir(repetida.huella===huella,'Esta operación ya se guardó. Actualiza la pantalla.',409)
+  return
+ }
+ exigir(!(await q('SELECT 1 FROM ventas WHERE request=$1',req)).length,'Esta venta ya se registró. Actualiza la pantalla.',409)
+ await guardar(q,op,p,actor,day,clock)
  await q('INSERT INTO operaciones_cuenta(request,huella) VALUES($1,$2)',req,huella)
 }
