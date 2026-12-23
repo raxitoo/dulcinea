@@ -1,5 +1,6 @@
-import {exigir,numero,texto,lista,validarId,fecha} from './base.mjs'
-import {registrar,atender,verificarExtra} from './pedidos.mjs'
+import {exigir,numero,texto,validarId,fecha} from './base.mjs'
+import {registrar,atender} from './pedidos.mjs'
+import {cotizar,cuentaAbierta} from './cuentas.mjs'
 import {medios,qrTipos} from './lectura.mjs'
 import {equipo} from './acceso.mjs'
 import {subir} from './archivos.mjs'
@@ -22,6 +23,10 @@ async function guardarProducto(q,p){
  let id
  if(p.id){
   id=numero(p.id,1)
+  if((await q('SELECT 1 FROM productos WHERE id=$1 AND free<>$2',id,valores[5])).length){
+   const reservada=await q('SELECT 1 FROM cuentas_abiertas WHERE lineas @> $1::jsonb LIMIT 1',JSON.stringify([{id}]))
+   exigir(!reservada.length,'Cierra las cuentas que incluyen este producto antes de cambiar el control de existencias.')
+  }
   const ok=await q('UPDATE productos SET name=$1,price=$2,cost=$3,ref=$4,pack=$5,free=$6,stock=$7,category=$8,version=version+1 WHERE id=$9 AND version=$10 RETURNING id',...valores,id,numero(p.version))
   exigir(ok.length,cambio)
  }else{
@@ -49,6 +54,7 @@ async function corregir(q,p){
 export async function cambioCaja(q,op,p,user,today,clock){
  const {admin,email:actor}=user
  exigir(admin||['sale','debt','manageOrder'].includes(op),'Acceso solo para administración.',403)
+ if(['openSale','closeSale','cancelOpenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
  if(op==='manageOrder')return atender(q,p,actor,today,clock)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
@@ -94,45 +100,15 @@ export async function cambioCaja(q,op,p,user,today,clock){
  const fiar=(valor,key)=>q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5) ON CONFLICT(request) DO NOTHING',day,texto(p.name),valor,actor,key)
  if(op==='debt')return fiar(numero(p.amount,1),req)
  if((await q('SELECT id FROM ventas WHERE request=$1',req)).length)return
+ exigir(!(await q('SELECT 1 FROM operaciones_cuenta WHERE request=$1',req)).length,'Esta cuenta ya se guardó. Actualiza la pantalla.',409)
  const {payment}=p
  exigir([...medios,'Fiado'].includes(payment),'Revisa el medio de pago.')
- // Los clientes antiguos todavía envían una sola línea sin carrito.
- const filas=p.cart===undefined?[p]:lista(p.cart)
- exigir(filas.length,'Agrega un producto al carrito.')
- const ids=new Set()
- const lineas=filas.map(f=>{
-  exigir(f&&typeof f==='object'&&!Array.isArray(f))
-  if(p.cart!==undefined)exigir(['id','qty','quoted'].every(k=>Number.isInteger(f[k]))&&(!Object.hasOwn(f,'extras')||(Array.isArray(f.extras)&&f.extras.every(Number.isInteger))))
-  const id=numero(f.id,1),qty=numero(f.qty,1),quoted=numero(f.quoted,1)
-  const extras=lista(f.extras??[],10).map(x=>numero(x,1))
-  exigir(new Set(extras).size===extras.length,'Adicional repetido.')
-  ids.add(id)
-  for(const extra of extras)ids.add(extra)
-  return {id,qty,quoted,extras}
- })
- const productos=await q('SELECT * FROM productos WHERE id=ANY($1::integer[]) ORDER BY id FOR UPDATE',[...ids])
- exigir(productos.length===ids.size,'Actualiza los productos.')
- const catalogo=new Map(productos.map(prod=>[prod.id,prod]))
- let total=0,ticket=null
- for(const [i,{id,qty,quoted,extras}] of lineas.entries()){
-  const prod=catalogo.get(id)
-  let {price,name,cost,ref}=prod
-  exigir(price>0,'Falta el precio.')
-  for(const extra of extras){
-   const e=catalogo.get(extra)
-   verificarExtra(prod,e)
-   exigir(e.free,'Este adicional se descuenta como venta individual.')
-   price+=e.price;name+=' + '+e.name.split(' · ')[0]
-   cost=cost&&e.cost?cost+e.cost:0
-   ref=ref||e.ref
-  }
-  total+=price*qty
-  exigir(quoted===price&&total<=1e9,'Revisa el precio y las unidades de '+prod.name+'.')
-  // La transacción completa se revierte si falla una sola línea, el total o el fiado.
+ const {lineas,total}=await cotizar(q,p)
+ let ticket=null
+ for(const [i,l] of lineas.entries()){
   const fila=await registrar(q,{actor,day,clock:day===today?clock:null,req:i?req+':'+i:req,
-   prod:{...prod,cost,ref},qty,price,name,payment,ticket})
+   prod:l,qty:l.qty,price:l.quoted,name:l.name,payment,ticket})
   ticket??=fila
  }
- if(p.cart!==undefined)exigir(numero(p.total,1)===total,'El total cambió. Revisa el carrito.')
  if(payment==='Fiado')await fiar(total,'sale:'+req)
 }

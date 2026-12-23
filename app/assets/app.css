@@ -719,3 +719,33 @@ form[data-type=sale]{gap:14px;grid-template-columns:minmax(0,1fr)}
  .saleAmounts .stepper button{width:34px}
  #saleResults .floatIcon,#saleResults .drink,#saleResults .symbol{display:none}
 }
+
+/* Cuentas de Adminea */
+.saleModes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border-radius:24px;padding:4px;background:#0f0912a1;border:1px solid #ffffff1c}
+.saleModes button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:22px;font-size:.9rem;font-weight:700;min-height:42px;color:#d5c4cf;text-align:center;line-height:1.16}
+.saleModes button[aria-pressed=true]{background:linear-gradient(135deg,#9b204de0,#74143fbd);color:#fff3ec;border-color:#ff72a473;box-shadow:inset 0 1px 2px #fff2}
+.saleModes button[data-hold=yes][aria-pressed=true]{background:linear-gradient(130deg,#66412c,#4b2234);border-color:#f6b64f75;color:#ffe1a7}
+#customer input{font-size:16px}
+.cancelTab{justify-self:start;gap:6px;color:#ffacc4;min-height:40px}
+.openTabs{min-width:0}
+.openTabs .section-top{flex-wrap:wrap;gap:6px}
+.openTabs h2 span{font-size:.82rem;border-radius:1em;padding:3px 9px;background:#ffd39119;color:#ffda9f}
+.openTabs .section-top>b{color:var(--cream)}
+.openTabs p{margin:8px 0;font-size:.87rem}
+.openTabs .search{margin:12px 0;max-width:100%}
+.openRows{max-height:clamp(165px,32vh,330px);overflow:auto}
+.openRows button{width:100%;display:flex;align-items:center;gap:11px;padding:12px 3px}
+.openRows button+button{border-top:1px solid #ffffff19}
+.openRows button span{min-width:0;flex:1;overflow-wrap:anywhere;line-height:1.3}
+.openRows small{display:block;color:#c7afc0;margin-top:4px}
+.openRows button svg:first-child{color:#ffd391}
+.openRows button svg:last-child{color:#ff8cb6}
+.openRows strong{color:var(--cream);font-size:.95rem}
+.openRows button:hover{background:#ff438610}
+.openRows button:focus-visible{outline-offset:-3px}
+@media(max-width:370px){
+ .saleModes button{font-size:.82rem;gap:4px}
+ .saleModes button svg,.openRows button svg:first-child{display:none}
+ .openRows button{gap:6px;font-size:.92rem}
+ .openRows strong{font-size:.83rem}
+}
