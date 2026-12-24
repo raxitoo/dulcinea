@@ -371,7 +371,7 @@ function cuentasAbiertas(){
 }
 function summary(){
   return `<div class="dashboard">
-    <div class="stack left"><section class="panel frontDesk"><div class="section-top"><h2>Barra</h2>${pageButton('pedidos',orderText(),'bag')}</div><p class="muted">${activeOrders().length?activeOrders().length+(activeOrders().length===1?' pedido por atender':' pedidos por atender'):'Estás al día con los pedidos.'}</p></section>${cuentasAbiertas()}${recent()}</div>
+    <div class="stack left"><section class="panel frontDesk"><div class="section-top"><h2>Barra</h2>${pageButton('pedidos',orderText(),'bag')}</div><p class="muted">${activeOrders().length?activeOrders().length+(activeOrders().length===1?' pedido por atender':' pedidos por atender'):'Estás al día con los pedidos.'}</p>${caja.music?action('music','Cola musical','wave','subtle musicAccess'):''}</section>${cuentasAbiertas()}${recent()}</div>
     <div class="stack right">${plastic(D.periodInfo(data,'month').total.amount,'month')}${walletSummary()}</div>
   </div>`;
 }
@@ -1221,8 +1221,94 @@ async function revisarApertura(){
     if(loading.isConnected)loading.textContent=err.message;
   }
 }
+function musicDialog(){
+  dialog('Cola musical',`<div class="musicDesk">
+    <div class="musicSync" aria-live="polite">Consultando la barra…</div>
+    <details class="musicProfile">
+     <summary>Mi cuenta de Spotify</summary>
+     <div class="musicConnect"></div>
+     <p>Accesos personales · Guardar el perfil no conecta la cola.</p>
+     <a href="https://accounts.spotify.com/login" target="_blank" rel="noopener noreferrer">Abrir Spotify e iniciar sesión ↗</a>
+     <a href="https://open.spotify.com/playlist/7d2XiRgOIzexHx4MQRaKCS" target="_blank" rel="noopener noreferrer">Dulcinea Radio · Ver playlist ↗</a>
+     <a class="musicUser" hidden target="_blank" rel="noopener noreferrer">Abrir mi perfil ↗</a>
+     <label>Enlace del perfil<input type="url" maxlength="400" autocomplete="off" placeholder="https://open.spotify.com/user/…" id="musicProfile"></label>
+     <div class="actions"><button class="subtle" type="button" data-music="borrar">Quitar</button><button class="primary" type="button" data-music="perfil">Guardar perfil</button></div>
+     <small role="status" class="musicSaved"></small>
+    </details>
+    <div class="musicBody"></div></div>`);
+  const root=$('.musicDesk',modal),body=$('.musicBody',root),status=$('.musicSync',root),profile=$('#musicProfile',root),user=$('.musicUser',root),feedback=$('.musicSaved',root);
+  let current,busy=false,sequence=0,reading=false;
+  function paint(state){
+    const before=current;
+    current=state;
+    if(!before||before.perfil!==state.perfil){
+      if(!before&&!profile.value||before&&profile.value===before.perfil)profile.value=state.perfil;
+      user.hidden=!state.perfil;
+      if(state.perfil)user.href=state.perfil;else user.removeAttribute('href');
+      $('[data-music=borrar]',root).disabled=!state.perfil;
+    }
+    if(JSON.stringify(before)===JSON.stringify(state))return;
+    const actual=state.items.find(t=>t.estado==='sonando'),waiting=state.items.filter(t=>t.estado==='espera');
+    const btn=(op,text,id=0,attr='')=>`<button class="subtle" type="button" data-music="${op}" data-id="${id}" ${attr}>${text}</button>`;
+    const sp=state.spotify;
+    const warning=sp.conectado&&sp.aviso?`<p role="alert">${esc(sp.aviso)} El envío automático está en pausa.</p>`:'';
+    $('.musicConnect',root).innerHTML=!sp.disponible?
+      '<p>Cola en Adminea. Para enviar directamente a Spotify falta registrar y autorizar la integración de Dulcinea.</p><a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">Spotify for Developers ↗</a>':
+      sp.conectado?'<p>Spotify conectado por 12 horas. Quitar temas de Adminea o desconectar no los retira de Spotify.</p>'+btn('desconectar','Desconectar Spotify'):
+      '<p>Conecta tu cuenta para enviar las nuevas solicitudes durante 12 horas. Solo para usos autorizados. Los clientes no tendrán acceso a tu sesión.</p>'+btn('conectar','Conectar Spotify');
+    const estado={enviado:'En Spotify',enviando:'Enviando…',revisar:'Revisar en Spotify',pendiente:'Pendiente de envío'};
+    const line=t=>`<div class="musicTitle"><b>${esc(t.titulo)}</b><small>${esc(t.artista)}</small>${estado[t.envio]?'<small>'+estado[t.envio]+'</small>':''}</div>`;
+    body.innerHTML=`<div class="musicHead"><b>${state.abierta?'Recibiendo canciones':'Solicitudes en pausa'}</b>${state.abierta?btn('pausar','Pausar'):btn('abrir','Reanudar')}</div>
+    ${actual?`<div class="musicLive"><small>SONANDO EN EL LOCAL</small><div>${line(actual)}${btn('terminar','Finalizar',actual.id)}</div></div>`:''}
+    ${warning}<p class="muted">Marca «Suena» cuando empiece la canción en el local. Los clientes verán el cambio en la carta.</p>
+    <b>En espera · ${waiting.length}</b>
+    <div class="musicLines">${waiting.map((t,i)=>`<div><small>${i+1}</small>${line(t)}
+     ${btn('actual','Suena',t.id,'aria-label="Marcar sonando '+esc(t.titulo)+'"')}
+     ${btn('quitar',icon('close',16),t.id,'aria-label="Quitar '+esc(t.titulo)+'"')}</div>`).join('')||'<p class="muted">Las solicitudes de Dulciclientes aparecerán aquí.</p>'}</div>`;
+  }
+  async function sync(fields){
+    if(busy||!fields&&reading)return;
+    const id=++sequence,editing=fields?.op==='perfil';
+    if(fields){busy=true;root.setAttribute('aria-busy','true')}
+    else reading=true;
+    try{
+      const state=await caja.music(fields);
+      if(!root.isConnected||!modal.open||id!==sequence)return;
+      if(fields?.op==='conectar'){
+        if(new URL(state.url).origin==='https://accounts.spotify.com')location.assign(state.url);
+        return;
+      }
+      paint(state);
+      if(editing){profile.value=state.perfil;feedback.textContent=state.perfil?'Perfil guardado.':'Perfil retirado.'}
+      status.textContent='';
+    }catch(e){
+      if(id!==sequence)return;
+      (editing?feedback:status).textContent=e.message;
+    }finally{
+      if(fields){busy=false;root.removeAttribute('aria-busy')}
+      else reading=false;
+    }
+  }
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-music]');
+    if(!b||busy)return;
+    const op=b.dataset.music;
+    if(op==='perfil'||op==='borrar'){
+      if(op==='perfil'&&!profile.value.trim()){feedback.textContent='Pega el enlace de tu perfil.';return}
+      return sync({op:'perfil',perfil:op==='borrar'?'':profile.value.trim()});
+    }
+    sync({op,id:b.dataset.id,anterior:current?.items.find(t=>t.estado==='sonando')?.id||0});
+  });
+  const timer=setInterval(()=>{
+    if(document.hidden||reading||busy)return;
+    const push=current?.spotify?.conectado&&!current.spotify.aviso&&current.items.some(t=>['pendiente','enviando'].includes(t.envio));
+    sync(push?{op:'sincronizar'}:undefined);
+  },8000);
+  modal.addEventListener('close',()=>clearInterval(timer),{once:true});
+  sync();
+}
 function profile(){
-  dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('product','Agregar producto','plus')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · VIP y carta','bag'):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
+  dialog(data.admin?'Adminea':'Dulcipersonal',`<img class="bigCat" src="assets/perfil.png" alt=""><div class="menu">${data.admin?action('inventory','Administración · Inventario','box')+action('product','Agregar producto','plus')+action('team','Personal','user')+action('qrMenu','QR de cobro','wallet')+action('shop','Dulciclientes · VIP y carta','bag')+(caja.music?action('music','Música y Spotify','wave'):''):''}${action('refresh','Actualizar datos','refresh')+action('intro','Reproducir entrada','grid')}`+
   (caja.demo?action('role',data.admin?'Ver como personal':'Ver como administración','user')+(document.querySelector('meta[name="cliente-dulcinea"]')?action('connect','Conectar al servidor','lock'):'')+action('demo','Acerca de la demo','info'):
     (data.admin&&data.apertura?action('revisarApertura','Reiniciar ventas','lock'):'')+action('logout','Cerrar sesión','exit'))+'</div><firma-dn></firma-dn>');
 }
@@ -1322,6 +1408,7 @@ document.addEventListener('click',async e=>{
     case 'qrMenu':qrMenu();break;
     case 'editCode':qrEditor(id);break;
     case 'removeCode':dialog('Quitar QR',form('paycode',hidden('kind',id)+hidden('remove',1)+'<p>Se retirará el QR de '+scanMethods[id]+' de la caja y la carta.</p>','Quitar'));break;
+    case 'music':if(data.admin&&caja.music)musicDialog();break;
     case 'shop':shopDialog();break;
     case 'orderView':orderDialog(id);break;
     case 'orderAction':orderAction(id,el.dataset.status);break;
@@ -1395,7 +1482,7 @@ document.addEventListener('change',e=>{
 });
 function fromUrl(mode){
   if(modal.open)modal.close();
-  load(new URL(location.href).searchParams.get('day'),safePage(location.hash.slice(1)),mode);
+  return load(new URL(location.href).searchParams.get('day'),safePage(location.hash.slice(1)),mode);
 }
 window.addEventListener('popstate',()=>fromUrl('history'));
 window.addEventListener('pageshow',e=>{if(e.persisted)fromUrl('history')});
@@ -1573,6 +1660,12 @@ function openDate5(){
 }
 
 if(window.ondasDulcinea?.mostrar)motion.intro();
-fromUrl('init');
+fromUrl('init').then(()=>{
+ const url=new URL(location.href),resultado=url.searchParams.get('spotify');
+ if(!data?.admin||!resultado||!caja.music)return;
+ url.searchParams.delete('spotify');history.replaceState(null,'',url);
+ musicDialog();$('.musicProfile',modal).open=true;
+ if(resultado!=='ok')message('No se completó la conexión con Spotify.');
+});
 })();
 

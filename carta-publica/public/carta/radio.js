@@ -378,7 +378,7 @@
     <div class="drInfo" aria-live="polite"><h2 class="drTitle"></h2><div class="drArtist"></div></div>
     <div class="drActions"><span class="drCount"></span><span class="drHint">Toca la portada para girarla</span><a class="drLink" target="_blank" rel="noopener noreferrer" aria-label="Abrir la canción en Spotify">Abrir tema</a></div>
    </div>
-   <section class="drList" hidden><h3>Lista de canciones</h3><small class="drSaveHelp">Para guardar Dulcinea Radio, abre la lista en Spotify y toca +.</small><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
+   <section class="drList" hidden><h3>Lista de canciones</h3><button type="button" data-r="mixList" class="drSaveHelp">＋ Pedir música para el local</button><input class="drFind" type="search" aria-label="Buscar en la radio" placeholder="Canción o artista" maxlength="70"><div class="drItems"></div><button type="button" data-r="back">Volver al reproductor</button></section>
    <div class="drDeck">
     <div class="drTimeline"><small class="drTime">0:00</small><div class="drRange"><span></span></div><small class="drEnd">–:––</small></div>
     <div class="drKeys">${ctrl('mix','Aleatorio')+ctrl('prev','Anterior')+ctrl('play','Reproducir')+ctrl('next','Siguiente')+ctrl('repeat','Repetir canción')}</div>
@@ -409,6 +409,7 @@
   document.addEventListener('visibilitychange',esperarSpotify);
   $('.drFind').oninput=filtrar;
   d.onclick=e=>{
+   if(e.target.closest('[data-r=mixList]')){cerrar();window.MusicaDN?.abrir();return}
    const b=e.target.closest('button');
    if(!b){if(e.target===d)cerrar();return}
    const r=b.dataset.r;

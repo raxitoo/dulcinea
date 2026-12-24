@@ -26,8 +26,8 @@ const problema=(status,error)=>Response.json({error},{status,headers:{'Cache-Con
 export default { async fetch(request){
  const {pathname,origin}=new URL(request.url)
  const path=['/','/carta','/carta/'].includes(pathname)?'/carta/':pathname
- const escritura=['/carta/pedido','/carta/giro','/carta/reverso'].includes(path)
- const datos=path==='/carta/datos'||escritura
+ const escritura=['/carta/solicitar','/carta/pedido','/carta/giro','/carta/reverso'].includes(path)
+ const datos=path==='/carta/datos'||path==='/carta/musica'||escritura
  if(path==='/carta/'&&['GET','HEAD'].includes(request.method)){
   return new Response(request.method==='HEAD'?null:html,{headers:{
    'Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',

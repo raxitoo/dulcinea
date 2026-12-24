@@ -1,0 +1,70 @@
+/* El monograma sigue siendo la entrada principal. */
+#bienvenida{--mainDN:clamp(122px,min(47vw,32vh),278px);--noteDN:clamp(66px,min(23vw,16vh),132px);--gapDN:clamp(22px,4vh,42px)}
+#bienvenida .dn{top:calc(50% + (var(--noteDN) + var(--gapDN))/2);width:var(--mainDN)}
+#musicDN{position:absolute;z-index:2;left:50%;top:calc(50% - (var(--mainDN) + var(--gapDN))/2);translate:-50% -50%;
+ width:var(--noteDN);aspect-ratio:1;border-radius:34%;overflow:hidden;flex-direction:column;gap:1%;isolation:isolate;
+ border:1px solid #ffe1e197;background:radial-gradient(100% 85% at 16% -8%,#fff8,transparent 63%),radial-gradient(100% 105% at 89% 107%,#fc3199b0,transparent 64%),linear-gradient(145deg,#990036a6,#43053295 54%,#c20d52ac);
+ box-shadow:inset 1px 1px 3px #fff9,inset -1px -3px 5px #ff6b98aa,0 12px 24px #10020a8c,0 0 35px #ff08633d;
+ backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%)}
+#musicDN:before{content:'';position:absolute;inset:3% 8% 49%;border-radius:65% 65% 55% 25%;transform:rotate(-10deg);z-index:-1;background:linear-gradient(#fff4,transparent)}
+#musicDN svg{width:54%;stroke:none;filter:drop-shadow(0 2px 2px #6c0231)}
+#musicDN span{font:700 calc(var(--noteDN)*.14)/1 Georgia,serif;color:#ffe4b4;letter-spacing:.11em}
+.preparando #musicDN,.introducing:not(.aterrizando) #musicDN{opacity:0;pointer-events:none}
+.aterrizando #musicDN{animation:drIn .42s .22s both}
+@media(max-height:330px){#bienvenida{--mainDN:38vh;--noteDN:23vh;--gapDN:6vh}}
+body.mqOpen{overflow:hidden}
+body.porton #dnMusica[open]{visibility:visible!important;pointer-events:auto}
+#dnMusica{margin:auto;border:0;color:#fff1de;background:transparent;box-shadow:none;padding:0;width:min(94vw,540px);
+ height:min(92dvh,795px);height:min(calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 28px),795px);
+ max-height:none;overflow:hidden;backdrop-filter:none;-webkit-backdrop-filter:none;border-radius:32px}
+#dnMusica::backdrop{background:#11000a6b;backdrop-filter:blur(22px) saturate(145%);-webkit-backdrop-filter:blur(22px) saturate(145%)}
+#dnMusica[open]{animation:drIn .3s ease-out}
+#dnMusica .mqGlass{display:flex;flex-direction:column;height:100%;padding:clamp(14px,4vw,22px);gap:12px;border-radius:inherit;overflow:auto;
+ background:radial-gradient(100% 55% at 0 -8%,#ffc7b342,transparent 80%),radial-gradient(76% 54% at 105% 65%,#a8175747,transparent 85%),linear-gradient(148deg,#601337bc,#200719db 54%,#21091cdf);
+ border:1px solid #ffe9cc51;box-shadow:inset 0 1px 2px #ffe6bb52,inset 0 -2px 3px #ff74ae38}
+#dnMusica svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex:none}
+#dnMusica button:focus-visible{outline-offset:-3px}
+.mqHero{display:flex;align-items:center;gap:14px;min-height:86px}
+.mqClose{align-self:flex-start;flex:none;width:39px;height:39px;border-radius:100%;background:#ffc4da15;box-shadow:inset 0 1px 2px #fff6}
+.mqVinyl,.mqTrack i{flex:none;border-radius:50%;position:relative;isolation:isolate;width:clamp(57px,17vw,86px);aspect-ratio:1;
+ background:repeating-radial-gradient(#260c20aa 0 1px,transparent 1px 2px),conic-gradient(#150513,#ffd2ab 15%,#3c1731 25%,#110318 45%,#ffd0de 66%,#591933 75%,#160518);
+ box-shadow:0 6px 12px #0b01066e,inset 0 0 0 2px #170412,0 0 0 1px #ffd9b257}
+.mqVinyl:after,.mqTrack i:after{content:'';position:absolute;inset:29%;border-radius:50%;background:radial-gradient(circle,#33091a 10%,#fff7 11% 14%,transparent 15%),linear-gradient(120deg,#fbd8ac,#ff3c82 55%,#81053b)}
+.mqVinyl.spinning{animation:discoDN 6s linear infinite}
+@keyframes discoDN{to{rotate:360deg}}
+.mqNow,.mqLabel{min-width:0;flex:1;display:grid;text-align:left;line-height:1.22;gap:3px;overflow-wrap:anywhere}
+.mqNow>small{letter-spacing:.16em;font-size:10px;color:#ffe1ac;font-weight:bold}
+.mqNow>b,.mqNow .mqLabel b{font-size:clamp(21px,6.5vw,32px);letter-spacing:-.045em}
+.mqNow>span:not(.mqLabel),.mqLabel small{font-size:13px;color:#ecd0de}
+.mqNow .mqLabel>*{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mqTabs,.mqSearch{display:flex;border-radius:99px;align-items:center;background:#19081961;box-shadow:inset 0 1px 3px #130316a0,0 1px 1px #ffcdd344;padding:4px;flex:none}
+.mqTabs button{border-radius:inherit;flex:1;white-space:nowrap;color:#f1cbd9;font-size:14px;min-height:38px;gap:5px}
+.mqTabs span{color:#ffdfa6;font-size:.8em;font-weight:bold}
+.mqTabs [aria-pressed=true]{background:linear-gradient(150deg,#f689b170,#c93c775c);box-shadow:inset 0 1px 2px #fff9,0 2px 4px #331028;color:white;font-weight:bold}
+#dnMusica .mqSearch{margin:0;padding:0 14px;color:#f4cfdd;display:flex}
+#dnMusica .mqSearch input{border:0;background:transparent;padding:11px 0;outline:0;font-size:16px;color:white}
+#dnMusica input::placeholder{color:#ceafbc}
+.mqSearch:focus-within{box-shadow:inset 0 0 0 1px #ffdda4}
+.mqRows{min-height:94px;overflow:auto;overscroll-behavior:contain;flex:1;scrollbar-width:thin;scrollbar-color:#fcd4af4f transparent}
+.mqTrack{width:100%;gap:9px;min-height:62px;display:flex;align-items:center;padding:8px 3px;border-bottom:1px solid #ffe9d216;text-align:left;font-size:15px}
+.mqTrack i{width:39px;border-radius:13px;background:radial-gradient(100% 140% at 92% 4%,#fffbc1b3,transparent 64%),linear-gradient(135deg,hsl(var(--h) 75% 55%),#23071f);box-shadow:inset 0 1px 1px #fff8}
+.mqTrack i:after{inset:17%;background:radial-gradient(circle,#391025 6%,#ffe8bc 8% 24%,#ffffff32 26% 30%,transparent 32%),conic-gradient(#2c1120,#c09e9e,#240721,#44142e,#ebc8ae,#2c1120)}
+.mqTrack small{font-size:13px}
+.mqTrack em{min-width:20px;color:#ffcf9b;font-style:normal;text-align:center}
+.mqTrack button,.mqChoice{width:36px;height:36px;display:grid;place-items:center;color:#ffdda5;border-radius:50%;background:#ffd8dd10;flex:none}
+.mqTrack button:disabled{opacity:.24}
+.mqTrack:disabled .mqChoice{width:auto;padding:0 5px;font-size:.8rem}
+.mqTrack[aria-pressed=true] .mqChoice{background:#bd125f;box-shadow:inset 0 1px 2px #fff9;color:white}
+.mqInfo,.mqStatus{text-align:center;color:#efd0df;font-size:13px}
+.mqStatus{color:#ffe39e;font-weight:bold}
+.mqStatus:empty{display:none}
+.mqSend{border-radius:50px;background:linear-gradient(145deg,#ff5489,#c70757 70%);color:white;min-height:49px;font-weight:bold;box-shadow:inset 0 1px 3px #ffecdb9e,0 6px 20px #43001680}
+.mqEmpty{padding:28px 6px;min-height:100%;display:grid;align-content:center;gap:8px;text-align:center}
+.mqEmpty span{color:#e0b9ce;font-size:.9rem}
+#dnRadio .drList button.drSaveHelp{color:#ffda9e;min-height:30px}
+@media(max-width:360px),(max-height:630px){
+ #dnMusica .mqGlass{padding:13px;gap:8px}.mqHero{min-height:64px;gap:9px}.mqVinyl{width:54px}
+ .mqTrack{gap:5px}.mqTrack button{width:32px}.mqTabs button{font-size:13px}.mqNow>small{font-size:9px}
+}
+@media(max-height:450px){.mqHero{min-height:38px}.mqVinyl,.mqNow>span:not(.mqLabel),.mqNow>small{display:none}.mqTabs button{min-height:30px}.mqSend{min-height:40px}}
+@media(prefers-reduced-motion:reduce){#musicDN,.mqVinyl,#dnMusica[open]{animation:none}}

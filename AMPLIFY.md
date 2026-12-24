@@ -86,3 +86,18 @@ Después de editar la interfaz pública o la lista, ejecuta `node carta-publica/
 En vertical y en dispositivos de baja potencia, una gota se transforma en el icono de la marca mediante capas ligeras. En horizontal se conserva el lienzo de escritorio. El modo de movimiento reducido muestra una firma breve y estática. Las secuencias dibujadas por la aplicación buscan un máximo de 60 imágenes por segundo y se ajustan a las oportunidades de dibujo del navegador. El ahorro de datos, un equipo de capacidad reducida o la preferencia de reducir movimiento limitan los efectos.
 
 Para el mantenimiento del acceso, una huella privada nueva en `DUL_REVINCULAR` prepara una única renovación al verificar el estado del servidor. Retira la variable tras la operación. El enlace requiere el correo, la contraseña vigente y el código privado. Nunca los subas al repositorio. Se cierran las sesiones y se descartan confirmaciones anteriores. Comprueba el QR antes de retomar la caja.
+
+## Cola musical
+
+En Dulciclientes el botón de música abre el catálogo de Dulcinea Radio. Se conserva el borrador en el navegador. Cada visita puede mantener hasta cinco canciones en espera. La cola de solicitudes se comparte entre equipos y las solicitudes expiran a las 12 horas. Los premios siguen dependiendo del reverso de cada portada.
+
+En Adminea abre **Inicio → Cola musical**. Puedes pausar la recepción, quitar una petición y marcar cuál suena. El estado «Suena» lo comunica la barra. Guardar un enlace de perfil o iniciar sesión en la web de Spotify no da permisos al servidor.
+
+### Conexión opcional a Spotify
+
+La cola local funciona sin variables adicionales. Mantén el conector desactivado hasta contar con autorización de Spotify para esta integración y su uso concreto. Una cuenta Premium por sí sola no autoriza la reproducción pública en el negocio. Revisa la [política](https://developer.spotify.com/business/documentation/policy), los [niveles de acceso](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers) y la [referencia de la cola](https://developer.spotify.com/business/documentation/web-api/reference/add-to-queue).
+
+1. En la aplicación autorizada registra exactamente `https://dulcinea.amplify.app/spotify/retorno`. Con un dominio distinto, usa el origen de producción de `DUL_PUBLIC_ORIGIN` seguido de `/spotify/retorno`.
+2. Solo en el servidor de Adminea configura `DUL_SPOTIFY_CLIENT_ID` y un secreto independiente `DUL_SPOTIFY_KEY` de 32 bytes aleatorios codificados en hexadecimal. Guarda este último como secreto de ejecución. Nunca lo incluyas en el repositorio, la carta ni el navegador. El flujo usa PKCE sin Client Secret.
+3. Abre **Cola musical → Mi cuenta de Spotify → Conectar Spotify** en Adminea. Revisa la cuenta y autoriza en Spotify. El único permiso solicitado es `user-modify-playback-state`. La ruta de envío solo añade identificadores de la selección de la radio a la cola del dispositivo activo.
+4. La conexión dura 12 horas. Solo se envían las solicitudes nuevas. Mantén abierto el panel para continuar lotes pendientes. Si no se confirma un envío, comprueba la cola de Spotify antes de reenviar. Ante una incidencia basta desconectar para continuar recibiendo en Adminea. Quitar una solicitud local no modifica una cola externa. Para retirar también el permiso de la cuenta, usa la gestión de aplicaciones de Spotify.

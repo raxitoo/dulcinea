@@ -1,4 +1,6 @@
 import {isIP,SocketAddress} from 'node:net'
+import {iniciarSpotify,retornoSpotify,despachar,habilitado} from './spotify.mjs'
+import {solicitar,verCola,controlar} from './musica.mjs'
 import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {postal,portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
@@ -52,7 +54,7 @@ async function servir(req,tx){
   if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
   if(!path&&perfil!=='admin'&&!getCookie(req,'caja'))return inicial()
-  if(!['','datos','salud','carta/datos','activar','postal-navidad'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
+  if(!['','datos','salud','spotify/retorno','carta/musica','musica','carta/datos','activar','postal-navidad'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
  }
  const sesion=getCookie(req,'caja'),visita=getCookie(req,'visita')
  const ip=req.headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'')||req.headers.get('x-forwarded-for')?.split(',').at(-1).trim()||'local'
@@ -98,6 +100,17 @@ async function servir(req,tx){
    res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,plazoSesion))
    return res
   }
+  if(path==='carta/musica'||path==='carta/solicitar'){
+   exigir(post===(path==='carta/solicitar')&&req.headers.get('x-carta')==='1','Vuelve a abrir la carta.',403)
+   const key=/^[a-f0-9]{64}$/.test(visita)?visita:secreto(),guest=sha(key)
+   if(post){
+    exigir(key===visita,'Abre la carta y activa las cookies.',403)
+    await solicitar(q,p,guest)
+   }
+   const res=json(await verCola(q,guest))
+   if(key!==visita)res.headers.set('Set-Cookie',cookie('visita',key,2592000))
+   return res
+  }
   if(['carta/datos','carta/giro','carta/pedido','carta/reverso'].includes(path)){
    exigir(post===(path!=='carta/datos')&&req.headers.get('x-carta')==='1','Vuelve a abrir la carta.',403)
    const key=/^[a-f0-9]{64}$/.test(visita)?visita:secreto(),guest=sha(key)
@@ -133,6 +146,20 @@ async function servir(req,tx){
   }
   if(!post&&path.startsWith('carta/')||!post&&path.startsWith('foto/'))return archivo(q,path,user,visita&&sha(visita))
   exigir(user,'Vuelve a ingresar.',401)
+  if(!post&&path==='spotify/retorno'){
+   exigir(user.admin,'Acceso solo para administración.',403)
+   const ok=await retornoSpotify(q,sesion,url.searchParams)
+   return go(ok?'/?spotify=ok':'/?spotify=cancelado')
+  }
+  if(path==='musica'){
+   exigir(user.admin,'Acceso solo para administración.',403)
+   if(post){
+    exigir(user.csrf===p.csrf,'Recarga la página.',403)
+    if(p.op==='conectar')return json(await iniciarSpotify(q,sesion))
+    await controlar(q,p)
+   }
+   return mantener(json(await verCola(q)))
+  }
   if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),today)))
   exigir(post&&user.csrf===p.csrf,'Recarga la página.',403)
   if(path==='logout'){
@@ -150,7 +177,15 @@ async function servir(req,tx){
  })
 }
 export async function atenderHTTP(req,tx=transaccion){
- try{return privado(await servir(req,tx))}
+ try{
+  const res=await servir(req,tx)
+  // El lote ya está confirmado en la cola local. Un fallo del proveedor nunca
+  // convierte la solicitud guardada en un pedido fallido.
+  if(habilitado()&&res.ok&&req.method==='POST'&&['/carta/solicitar','/musica'].includes(new URL(req.url).pathname)){
+   try{await despachar(tx)}catch{console.warn('Envío musical en revisión')}
+  }
+  return privado(res)
+ }
  catch(e){
   if(e instanceof Aviso)return privado(json({error:e.message},e.status))
   if(e.code==='23505')return privado(json({error:'Ese registro ya existe. Actualiza la pantalla.'},409))

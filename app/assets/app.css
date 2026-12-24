@@ -809,3 +809,24 @@ form[data-type=closeRegister] .section-top{color:var(--cream);flex-wrap:wrap}
  form[data-type=closeRegister]{gap:9px}
  form[data-type=closeRegister] dl{max-height:30dvh}
 }
+.frontDesk .musicAccess{margin-top:10px;width:100%;border-radius:24px;color:#ffe0a7;background:linear-gradient(140deg,#ffbfd12b,#ad135037);box-shadow:inset 0 1px 2px #ffffff54}
+.musicDesk{min-width:0;overflow-wrap:anywhere}
+.musicDesk[aria-busy] button{opacity:.62;pointer-events:none}
+.musicHead,.musicLines>div,.musicLive>div{display:flex;align-items:center;gap:7px;justify-content:space-between}
+.musicBody{display:grid;gap:12px}
+.musicBody button{padding:8px 11px;font-size:.88rem;border-radius:22px;min-height:40px}
+.musicLines{overflow:auto;max-height:38dvh}
+.musicLines>div{border-top:1px solid #fff2;padding:10px 0}
+.musicTitle{flex:1;min-width:0;line-height:1.25}
+.musicTitle small{display:block;color:#dfbdce;margin-top:3px}
+.musicLive{padding:14px;border-radius:19px;background:radial-gradient(ellipse at 10% 5%,#ea367155,transparent),#ffcfb110;box-shadow:inset 0 1px 2px #ffddb177}
+.musicLive>small{letter-spacing:.13em;font-size:.68rem;color:#ffdc96}
+.musicLive>div{margin-top:7px}
+.musicProfile{border-bottom:1px solid #ffe0dd38;padding-bottom:14px;margin:0 0 15px}
+.musicProfile summary{cursor:pointer;color:var(--cream);font-weight:bold}
+.musicProfile p{margin:12px 0;font-size:.92rem}
+.musicProfile a:not([hidden]){display:block;color:#ffdb9f;padding:8px 0;font-size:.92rem}
+.musicProfile input{font-size:16px}
+.musicProfile label{margin:12px 0}
+.musicSaved,.musicSync:not(:empty){display:block;margin:10px 0;color:#ffd5a3}
+@media(max-width:380px){dialog:has(.musicDesk){padding:16px}.musicDesk button{font-size:.8rem;padding:8px}.musicTitle b{font-size:.9rem}}

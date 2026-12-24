@@ -7,6 +7,8 @@ const plantillas={postal:await readFile('nube/postal.js','utf8'),entrada:await h
  .replaceAll('href="192.png"','href="/carta/192.png"')
  .replace('href="app.webmanifest"','href="/carta/app.webmanifest"')
  .replace('href="carta.css"','href="/carta/carta.css"')
+ .replace('href="musica.css"','href="/carta/musica.css"')
+ .replace('src="musica.js"','src="/carta/musica.js"')
  .replace('href="radio.css"','href="/carta/radio.css"')
  .replace('src="beneficios.js"','src="/carta/beneficios.js"')
  .replace('src="radio.js"','src="/carta/radio.js"')

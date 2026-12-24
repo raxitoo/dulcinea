@@ -18,7 +18,7 @@ if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||/; wv
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)volverAlInicio()});
 }
 try{if(window.launchQueue&&window.launchQueue.setConsumer)window.launchQueue.setConsumer(volverAlInicio)}catch{}
-entrada?.querySelector('button').addEventListener('click',()=>{
+entrada?.querySelector('button.dn').addEventListener('click',()=>{
  if(saliendo||document.body.classList.contains('introducing'))return;
  saliendo=true;entrada.dataset.entrando='1';
  try{window.RadioDN?.entrar()}catch{}
@@ -425,5 +425,10 @@ try{window.RadioDN?.init(()=>network?state:null,ficha=>{
 })}catch{console.warn('Radio no disponible')}
 if(!demo&&'serviceWorker'  in navigator)navigator.serviceWorker.register('/carta/sw.js',{scope:'/carta/'}).catch(()=>{});
 if(!demo){setInterval(()=>{if(!document.hidden&&entrada.hidden)refresh()},10000);window.addEventListener('online',()=>refresh(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&entrada.hidden)refresh(true)})}
-refresh(true);
+const inicio=refresh(true);
+window.MusicaDN?.init(async (op,fields)=>{
+ await inicio;
+ if(demo)throw Error('Abre Dulciclientes en línea para enviar tu lista.');
+ return call(op,fields);
+});
 })();

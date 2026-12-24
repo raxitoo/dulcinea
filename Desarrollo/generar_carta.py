@@ -31,7 +31,8 @@ html=html.replace('<link rel="stylesheet" href="/assets/intro.css">','<style>'+r
 html=html.replace('<script src="/assets/ondas.js" data-portada></script>','<script data-portada>'+recurso('ondas.js')+'</script>')
 html=html.replace('<script defer src="/assets/movimiento.js"></script>','<script>'+animacion+'</script>')
 html=html.replace('<link rel="stylesheet" href="radio.css">','<style>'+(src/'radio.css').read_text()+'</style>')
-for lib in ['beneficios.js','radio.js']:
+html=html.replace('<link rel="stylesheet" href="musica.css">','<style>'+(src/'musica.css').read_text()+'</style>')
+for lib in ['beneficios.js','musica.js','radio.js']:
     code=(src/lib).read_text().replace('const localTracks=null;', 'const localTracks='+(src/'seleccion.json').read_text()+';')
     html=html.replace('<script src="'+lib+'"></script>','<script>'+code+'</script>')
 for n in ['dulciclientes.png','perfil.png','Dulcinea.png']:

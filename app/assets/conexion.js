@@ -28,6 +28,7 @@ const caja = (() => {
   return {
     demo:false,
     read: day => call('datos' + (day ? '?day=' + encodeURIComponent(day) : '')),
+    music: fields => call('musica',fields),
     save: call,
     logout: async () => {
       await fetch('/logout',{method:'POST',body:new URLSearchParams({csrf})});

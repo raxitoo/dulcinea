@@ -166,7 +166,7 @@ else window.motion=(()=>{
     document.addEventListener('visibilitychange',oculta);
     window.addEventListener('orientationchange',finish,{once:true});
     node.addEventListener('click',e=>{
-      const boton=[...app.querySelectorAll('#bienvenida button.dn,.copy nav a')].find(b=>{
+      const boton=[...app.querySelectorAll('#bienvenida button,.copy nav a')].find(b=>{
         const z=b.getBoundingClientRect();
         return e.clientX>=z.left&&e.clientX<=z.right&&e.clientY>=z.top&&e.clientY<=z.bottom;
       });
