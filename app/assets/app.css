@@ -776,3 +776,20 @@ form[data-type=changePayment]{gap:14px}
 .payRecord small{display:block;color:#dfbdcb;overflow-wrap:anywhere}
 .payRecord select{padding:6px 4px}
 @media(max-width:350px){.sumTab b{font-size:.8rem}.sumTab>div{font-size:.74rem}#depositPanel{padding:9px}}
+/* Entrega en barra y relevo de caja */
+#orderDebt:not([hidden]){display:grid;gap:12px;min-width:0}
+#orderDebt strong{color:var(--cream)}
+form[data-type=manageOrder] dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+form[data-type=manageOrder] dt{overflow-wrap:anywhere}
+form[data-type=manageOrder] dd{margin:0;white-space:nowrap}
+.staff~.panel{margin:18px auto;max-width:820px}
+.staff~.records .section-top{flex-wrap:wrap;gap:6px}
+.staff~.records .method{white-space:normal;overflow:visible}
+form[data-type=manageOrder] dl{margin:0}
+form[data-type=manageOrder] #receivedQR:empty{display:none}
+@media(max-width:480px){
+ dialog:has(form[data-type=manageOrder]){padding:16px;max-height:94dvh}
+ form[data-type=manageOrder],#orderDebt:not([hidden]){gap:8px}
+ form[data-type=manageOrder] label:not(.tick){gap:4px}
+ form[data-type=manageOrder] .actions{margin-top:2px}
+}

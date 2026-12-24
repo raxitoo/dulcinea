@@ -22,8 +22,23 @@ export async function caja(q,user,seleccion,today){
  const {admin}=user,day=admin?fecha(seleccion||today,'9998-12-31'):today
  const orders=(await q(`SELECT * FROM pedidos WHERE ${vigente} ORDER BY id`)).map(pedido)
  const datos={today,firstDay:inicio,day,admin,orders,shop:await tienda(q),qr:await qr(q),cloudAI:false,practice:false}
+ const actor=admin?null:user.email
+ datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
+  ...c,cart:lineas.map(({id,qty,quoted,extras,name,especial})=>({id,qty,quoted,extras,name,especial}))
+ }))
+ datos.sales=await q(`SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,${admin?'cost,ref,':''}payment,actor,weborder FROM ventas WHERE en_cuenta IS NULL AND day=$1 AND ($2::text IS NULL OR actor=$2) ORDER BY id DESC`,day,actor)
+ datos.walletVentas=Object.fromEntries((await q(`SELECT v.id,f.paid,f.name FROM ventas v JOIN fiados f ON f.request='sale:'||v.request
+  WHERE v.day=$1 AND ($2::text IS NULL OR v.actor=$2) AND v.en_cuenta IS NULL AND NOT f.retirado AND f.traslado IS NULL`,day,actor)).map(f=>[f.id,{paid:f.paid,name:f.name}]))
+ const abiertas=new Map(datos.openSales.map(c=>[c.id,c])),ventas=new Map(datos.sales.map(v=>[v.id,v]))
+ if(admin)datos.abonosDia=[]
+ for(const a of await q(`SELECT id,cuenta,venta,day,clock,importe,medio FROM abonos_cuenta
+  WHERE venta IS NULL OR ($2::text IS NULL AND day=$1) OR venta IN (SELECT id FROM ventas WHERE day=$1 AND en_cuenta IS NULL AND ($2 IS NULL OR actor=$2)) ORDER BY id`,day,actor)){
+  const destino=a.venta?ventas.get(a.venta):abiertas.get(a.cuenta)
+  if(destino)(destino.abonos??=[]).push(a)
+  if(admin&&a.day===day&&a.medio!=='Wallet')datos.abonosDia.push(a)
+ }
  if(!admin){
-  datos.products=await q('SELECT id,name,price,stock,free,photo,category FROM productos WHERE (stock>0 OR free=1) AND price>0 ORDER BY name')
+  datos.products=await q(`SELECT id,name,price,stock,free,photo,category FROM productos WHERE ((stock>0 OR free=1) AND price>0) OR id IN (SELECT (item->>'id')::integer FROM cuentas_abiertas CROSS JOIN LATERAL jsonb_array_elements(lineas) item) ORDER BY name`)
   return datos
  }
  orders.push(...(await q(`SELECT * FROM pedidos WHERE day=$1 AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day)).map(pedido))
@@ -36,20 +51,6 @@ export async function caja(q,user,seleccion,today){
  datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
  datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados WHERE NOT retirado AND traslado IS NULL ORDER BY id DESC')
  datos.abonosTrasladados=Number((await q('SELECT COALESCE(SUM(paid),0) AS total FROM fiados WHERE traslado IS NOT NULL'))[0].total)
- datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
-  ...c,cart:lineas.map(({id,qty,quoted,extras,name,especial})=>({id,qty,quoted,extras,name,especial}))
- }))
- datos.sales=await q(`SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,cost,ref,payment,actor,weborder FROM ventas WHERE en_cuenta IS NULL AND day=$1 ORDER BY id DESC`,day)
- datos.walletVentas=Object.fromEntries((await q(`SELECT v.id,f.paid,f.name FROM ventas v JOIN fiados f ON f.request='sale:'||v.request
-  WHERE v.day=$1 AND v.en_cuenta IS NULL AND NOT f.retirado AND f.traslado IS NULL`,day)).map(f=>[f.id,{paid:f.paid,name:f.name}]))
- const abiertas=new Map(datos.openSales.map(c=>[c.id,c])),ventas=new Map(datos.sales.map(v=>[v.id,v]))
- datos.abonosDia=[]
- for(const a of await q(`SELECT id,cuenta,venta,day,clock,importe,medio FROM abonos_cuenta
-  WHERE venta IS NULL OR day=$1 OR venta IN (SELECT id FROM ventas WHERE day=$1 AND en_cuenta IS NULL) ORDER BY id`,day)){
-  const destino=a.venta?ventas.get(a.venta):abiertas.get(a.cuenta)
-  if(destino)(destino.abonos??=[]).push(a)
-  if(a.day===day&&a.medio!=='Wallet')datos.abonosDia.push(a)
- }
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
  const rango=[margen(-65),margen(31)]
  datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)

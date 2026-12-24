@@ -85,6 +85,7 @@ async function reabrir(q,p,actor,day,clock){
   VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,origen,venta.weborder)
  // Las unidades ya se descontaron al vender. Ahora pasan a estar reservadas.
  await q('UPDATE ventas SET en_cuenta=$1 WHERE id=ANY($2::integer[])',cuenta.id,filas.map(l=>l.id))
+ if(venta.weborder)await q(`UPDATE pedidos SET contenido=jsonb_set(contenido,'{payment}',to_jsonb('Cuenta abierta'::text)) WHERE id=$1`,venta.weborder)
  if(abonos.length)await q('UPDATE abonos_cuenta SET cuenta=$1,venta=NULL WHERE venta=$2',cuenta.id,venta.id)
  if(deuda){
   exigir(numero(p.wallet??0)===deuda.paid,'Los abonos cambiaron. Actualiza la venta.',409)

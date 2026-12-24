@@ -1,5 +1,5 @@
 import {cambiarPago} from './pagos.mjs'
-import {exigir,numero,texto,validarId,fecha} from './base.mjs'
+import {lista,exigir,numero,texto,validarId,fecha} from './base.mjs'
 import {registrar,atender} from './pedidos.mjs'
 import {cotizar,cuentaAbierta} from './cuentas.mjs'
 import {medios,qrTipos} from './lectura.mjs'
@@ -56,10 +56,18 @@ async function corregir(q,p){
 }
 export async function cambioCaja(q,op,p,user,today,clock){
  const {admin,email:actor}=user
- exigir(admin||['sale','debt','manageOrder'].includes(op),'Acceso solo para administración.',403)
+ exigir(admin||['sale','debt','manageOrder','openSale','closeSale','reopenSale','changePayment','correct'].includes(op),'Acceso solo para administración.',403)
+ // Los cierres son del empleado que los registró. El día viene del servidor.
+ if(!admin&&['reopenSale','changePayment','correct'].includes(op)){
+  const [propia]=await q(`SELECT 1 FROM ventas WHERE id=$1 AND actor=$2 AND day=$3 AND en_cuenta IS NULL`,numero(p.id,1),actor,today)
+  exigir(propia,'Solo puedes corregir tus ventas de hoy.',403)
+  exigir(p.abono===undefined,'Los abonos registrados se corrigen en Adminea.',403)
+ }
+ if(!admin&&['openSale','closeSale'].includes(op))
+  exigir(!lista(p.ajustes??[]).length,'Los abonos registrados se corrigen en Adminea.',403)
  if(['openSale','closeSale','cancelOpenSale','reopenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
  if(op==='changePayment')return cambiarPago(q,p,actor)
- if(op==='manageOrder')return atender(q,p,actor,today,clock,admin)
+ if(op==='manageOrder')return atender(q,p,actor,today,clock)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
  if(op==='fiel'){
