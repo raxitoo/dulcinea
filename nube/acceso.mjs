@@ -31,12 +31,19 @@ export async function estadoAlta(q){
  return (await q('SELECT 1 FROM alta LIMIT 1')).length?'nueva':'lista'
 }
 const error={error:'Revisa tus datos de acceso o el código del autenticador.'}
+// La cookie y el servidor tienen el mismo plazo. Ninguna IP concede acceso.
+export const plazoSesion=90*86400
+export async function renovar(q,token){
+ return (await q(`UPDATE sesiones SET fin=now()+$2*interval '1 second'
+  WHERE token=$1 AND fin>now() AND fin<now()+($2-86400)*interval '1 second'
+  RETURNING 1`,sha(token),plazoSesion)).length>0
+}
 async function sesion(q,email){
  const cookie=secreto()
  await q('DELETE FROM sesiones WHERE fin<=now()')
  await q('DELETE FROM confirmaciones WHERE email=$1 OR vence<=now()',email)
  await q('DELETE FROM limites WHERE fin<=now() OR llave=$1',sha('cuenta:'+email))
- await q(`INSERT INTO sesiones(token,email,csrf,fin) VALUES($1,$2,$3,now()+interval '12 hours')`,sha(cookie),email,secreto())
+ await q(`INSERT INTO sesiones(token,email,csrf,fin) VALUES($1,$2,$3,now()+$4*interval '1 second')`,sha(cookie),email,secreto(),plazoSesion)
  return {cookie}
 }
 async function desafio(q,u){

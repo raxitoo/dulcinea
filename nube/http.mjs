@@ -1,7 +1,8 @@
+import {isIP,SocketAddress} from 'node:net'
 import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {postal,portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
-import {entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
+import {plazoSesion,renovar,entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
@@ -20,10 +21,32 @@ function privado(res){
  res.headers.set('X-Frame-Options','DENY')
  return res
 }
+// CloudFront incluye el puerto del visitante. La marca caduca al terminar el 24 en Bogotá.
+function visitante(headers){
+ const cf=headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'').replace(/^\[|\]$/g,'')
+ const ip=isIP(cf||'')?cf:headers.get('x-forwarded-for')?.split(',').at(-1).trim()
+ if(isIP(ip||'')===4)return ip
+ if(isIP(ip||'')===6)return new SocketAddress({address:ip,family:'ipv6'}).address.replace(/^::ffff:(?=\d+\.)/,'')
+}
+async function entregarPostal(q,req){
+ const ip=visitante(req.headers)
+ if(!ip){
+  // Si el proxy no informa la IP, no mezclar a todos los visitantes bajo una misma clave.
+  const res=postal(!getCookie(req,'postal'))
+  res.headers.set('Set-Cookie',cookie('postal','1',Math.ceil((Date.parse('2026-12-25T05:00:00Z')-Date.now())/1000)))
+  return res
+ }
+ // Reclamar la postal solo al pedir la animación, nunca al precargar el HTML.
+ // La clave única arbitra incluso si se abren dos equipos simultáneamente.
+ const [primera]=await q(`INSERT INTO limites(llave,cuenta,fin) VALUES($1,1,'2026-12-25 00:00:00-05')
+  ON CONFLICT DO NOTHING RETURNING 1`,sha('postal:2026-12-24:'+ip))
+ return postal(!!primera)
+}
 async function servir(req,tx){
  const url=new URL(req.url)
  const perfil=url.searchParams.get('perfil')
- const inicial=()=>['admin','personal'].includes(perfil)?login(false,'','lista',perfil):portada()
+ const navidad=hora().startsWith('2026-12-24')&&perfil!=='personal'
+ const inicial=()=>['admin','personal'].includes(perfil)?login(false,'','lista',perfil,navidad):portada(navidad)
  const path=url.pathname.slice(1),post=req.method==='POST'
  if(!post){
   if(path==='carta'||path==='carta/')return menu()
@@ -60,7 +83,7 @@ async function servir(req,tx){
    if(!r.cookie)return confirmar(r)
    const res=go('/')
    res.headers.append('Set-Cookie',cookie('vinculo','',0))
-   res.headers.append('Set-Cookie',cookie('caja',r.cookie,43200))
+   res.headers.append('Set-Cookie',cookie('caja',r.cookie,plazoSesion))
    return res
   }
   if(post&&(path==='login'||path==='activar')){
@@ -72,7 +95,7 @@ async function servir(req,tx){
    }
    if(acceso.error)return login(path==='activar'||acceso.pendiente,acceso.error,await estadoAlta(q),p.perfil)
    const res=go('/')
-   res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,43200))
+   res.headers.set('Set-Cookie',cookie('caja',acceso.cookie,plazoSesion))
    return res
   }
   if(['carta/datos','carta/giro','carta/pedido','carta/reverso'].includes(path)){
@@ -93,17 +116,24 @@ async function servir(req,tx){
    return res
   }
   const user=await entrar(q,sesion)
-  const navidad=today==='2026-12-24'&&user?.admin===true
-  if(!post&&path==='postal-navidad')return navidad?postal():json({error:'Ruta desconocida.'},404)
+  if(!post&&path==='postal-navidad'){
+   if(!navidad||today!=='2026-12-24'||user&&!user.admin||req.method!=='GET'||req.headers.get('sec-fetch-site')==='cross-site'||req.headers.get('sec-purpose')?.includes('prefetch'))
+    return json({error:'Ruta desconocida.'},404)
+   return entregarPostal(q,req)
+  }
+  async function mantener(res){
+   if(await renovar(q,sesion))res.headers.set('Set-Cookie',cookie('caja',sesion,plazoSesion))
+   return res
+  }
   if(!post&&path===''){
-   if(user)return panel(user,navidad)
+   if(user)return mantener(panel(user,navidad))
    // En el primer acceso el negocio todavía no dispone de un código TOTP.
    if(perfil==='admin'&&await estadoAlta(q)==='pendiente')return go('/activar')
    return inicial()
   }
   if(!post&&path.startsWith('carta/')||!post&&path.startsWith('foto/'))return archivo(q,path,user,visita&&sha(visita))
   exigir(user,'Vuelve a ingresar.',401)
-  if(!post&&path==='datos')return json(await caja(q,user,url.searchParams.get('day'),today))
+  if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),today)))
   exigir(post&&user.csrf===p.csrf,'Recarga la página.',403)
   if(path==='logout'){
    await q('DELETE FROM sesiones WHERE token=$1',sha(sesion))

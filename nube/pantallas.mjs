@@ -1,14 +1,14 @@
 import plantillas from '../.nube/plantillas.mjs'
 import {verificador} from './acceso.mjs'
 export const html=(s,status=200)=>new Response(s,{status,headers:{'Content-Type':'text/html; charset=utf-8'}})
-export const postal=()=>new Response(plantillas.postal,{headers:{'Content-Type':'text/javascript; charset=utf-8'}})
+export const postal=(mostrar=true)=>new Response(mostrar?plantillas.postal:"export const postal=null",{headers:{'Content-Type':'text/javascript; charset=utf-8'}})
 export function panel(user,navidad=false){
  const equipo=navidad&&user.admin?plantillas.equipo.replace('<body>','<body data-postal>'):plantillas.equipo
  return html(equipo.replace('<!--session-->',`<input type="hidden" name="csrf" value="${user.csrf}">`))
 }
-export const portada=()=>html(plantillas.entrada)
+export const portada=navidad=>html(navidad?plantillas.entrada.replace('<body ','<body data-postal '):plantillas.entrada)
 export const menu=()=>html(plantillas.carta)
-export function marco(interior,status=200){
+export function marco(interior,status=200,navidad=false){
  return html(`<!doctype html><html lang="es-CO"><head><meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  <meta name="theme-color" content="#180710"><title>Dulcinea</title>
@@ -19,7 +19,7 @@ export function marco(interior,status=200){
  <script src="/assets/movimiento.js" defer></script><script src="/assets/acceso.js" defer></script>
  <meta name="author" content="Developed by dulcinea.dnd S.A.S &amp; Ceege">
   <meta name="application-version" content="10.16.2026">
-</head><body class="auth"><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
+</head><body class="auth"${navidad?" data-postal":""}><main><section class="login"><img class="authbrand" src="/assets/logo.png" alt="Dulcinea">
  ${interior}
 </section></main></body></html>`,status)
 }
@@ -51,7 +51,7 @@ export function confirmar({admin,extra,error}){
  <button type="submit" class="primary">Guardar y entrar</button></form>
  <a href="/">Volver a la caja</a>`)
 }
-export async function login(alta=false,alerta='',estado='nueva',tipo='admin'){
+export async function login(alta=false,alerta='',estado='nueva',tipo='admin',navidad=false){
  if(alta&&estado==='pendiente')return vincular(alerta)
  if(alta&&estado==='lista')return marco('<h1>Caja activada</h1><p>Utiliza tu cuenta y el código de tu autenticador para entrar.</p><a href="/">Iniciar sesión</a>')
  const personal=tipo==='personal'&&!alta
@@ -67,5 +67,5 @@ export async function login(alta=false,alerta='',estado='nueva',tipo='admin'){
  ${personal?'':codigo}
  <button type="submit" class="primary">${alta?'Activar Adminea':'Ingresar'}</button></form>
  ${alta||personal?'':'<a href="/activar" class="activar">Vincular Google Authenticator</a>'}
- <a href="/" class="irCarta">Cambiar perfil</a>`)
+ <a href="/" class="irCarta">Cambiar perfil</a>`,200,navidad&&!personal&&!alta)
 }

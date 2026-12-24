@@ -793,3 +793,19 @@ form[data-type=manageOrder] #receivedQR:empty{display:none}
  form[data-type=manageOrder] label:not(.tick){gap:4px}
  form[data-type=manageOrder] .actions{margin-top:2px}
 }
+
+.openTabs .registerClose{width:100%;margin-top:12px}
+dl.billDetail{margin:10px 0;min-width:0}
+dl.billDetail>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #ffd39126}
+dl.billDetail dt{flex:1 1 48%;min-width:0;overflow-wrap:anywhere}
+dl.billDetail small{display:block;color:#dfbdcb;font-weight:400;margin-top:3px}
+dl.billDetail dd{margin:0 0 0 auto;font-variant-numeric:tabular-nums}
+form[data-type=account] dl.billDetail>div:last-child{color:var(--cream);font-weight:800}
+dl.billDetail .product-name{gap:8px}
+form[data-type=closeRegister] dl{overflow:auto;max-height:38dvh;margin:0}
+form[data-type=closeRegister] .section-top{color:var(--cream);flex-wrap:wrap}
+@media(max-height:700px){
+ dialog:has(form[data-type=closeRegister]){max-height:95dvh;padding:15px}
+ form[data-type=closeRegister]{gap:9px}
+ form[data-type=closeRegister] dl{max-height:30dvh}
+}

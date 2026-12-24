@@ -136,6 +136,12 @@ async function guardar(q,op,p,actor,day,clock){
  if(op==='openSale')return
  const payment=saldo?p.payment:'Abonos'
  exigir(saldo?[...medios,'Fiado'].includes(payment):p.payment!=='Fiado','Revisa el saldo y el medio de pago.')
+ return finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,day,clock)
+}
+
+// Las rondas ya reservaron las unidades. Tanto el cierre individual como el de caja
+// deben usar el mismo comprobante y trasladar los mismos abonos sin mover stock.
+async function finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,day,clock){
  let ticket=cuenta.origen,primera
  const clave='cuenta:'+cuenta.id
  for(const [i,l] of lineas.entries()){
@@ -150,16 +156,33 @@ async function guardar(q,op,p,actor,day,clock){
  await q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta.id)
 }
 
+// El bloqueo de tienda de http.mjs serializa entregas, abonos y cierres.
+async function cerrarCaja(q,p,actor,day,clock){
+ const aviso='Las cuentas cambiaron. Actualiza la caja y vuelve a revisar los saldos.'
+ exigir(p.day===day,aviso,409)
+ const cuentas=await q('SELECT * FROM cuentas_abiertas ORDER BY id DESC FOR UPDATE')
+ const pagos=await q('SELECT cuenta,SUM(importe)::integer AS total FROM abonos_cuenta WHERE venta IS NULL GROUP BY cuenta')
+ const totales=new Map(pagos.map(a=>[a.cuenta,a.total]))
+ const resumen=cuentas.map(c=>[c.id,c.version,c.total,totales.get(c.id)||0])
+ exigir(cuentas.length&&p.resumen===JSON.stringify(resumen),aviso,409)
+ for(const c of cuentas){
+  const saldo=c.total-(totales.get(c.id)||0)
+  exigir(saldo>=0&&c.lineas.reduce((n,l)=>n+l.qty*l.quoted,0)===c.total,'Revisa los importes de la cuenta #'+c.id+'.',409)
+  await finalizar(q,c,c.lineas,c.cliente,saldo,saldo?'Fiado':'Abonos',actor,day,clock)
+ }
+}
+
 export async function cuentaAbierta(q,op,p,actor,day,clock){
  const req=validarId(p.request)
  const extra=[p.old,p.recibido,p.wallet,p.anticipo,p.via,p.ajustes]
- const huella=sha(JSON.stringify([op,actor,p.id,p.version,p.name,p.cart,p.total,p.payment,...(extra.every(x=>x===undefined)?[]:extra)]))
+ const huella=op==='closeRegister'?sha(JSON.stringify([op,actor,p.day,p.resumen])):sha(JSON.stringify([op,actor,p.id,p.version,p.name,p.cart,p.total,p.payment,...(extra.every(x=>x===undefined)?[]:extra)]))
  const [repetida]=await q('SELECT huella FROM operaciones_cuenta WHERE request=$1',req)
  if(repetida){
   exigir(repetida.huella===huella,'Esta operación ya se guardó. Actualiza la pantalla.',409)
   return
  }
  exigir(!(await q('SELECT 1 FROM ventas WHERE request=$1',req)).length,'Esta venta ya se registró. Actualiza la pantalla.',409)
- await guardar(q,op,p,actor,day,clock)
+ if(op==='closeRegister')await cerrarCaja(q,p,actor,day,clock)
+ else await guardar(q,op,p,actor,day,clock)
  await q('INSERT INTO operaciones_cuenta(request,huella) VALUES($1,$2)',req,huella)
 }

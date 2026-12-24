@@ -49,7 +49,17 @@ export async function caja(q,user,seleccion,today){
  datos.domain=config.dominio_personal||dominio()
  datos.team=await q('SELECT email,active,cambio FROM usuarios WHERE NOT admin ORDER BY email')
  datos.fieles=await q('SELECT id,telefono,desde::text AS desde FROM fieles ORDER BY id DESC')
- datos.debts=await q('SELECT id,name,day,amount,paid FROM fiados WHERE NOT retirado AND traslado IS NULL ORDER BY id DESC')
+ // Vincular por el comprobante original, nunca por nombre o fecha. Se conservan
+ // las presentaciones y los precios de la venta incluso si cambió el catálogo.
+ datos.debts=await q(`SELECT f.id,f.name,f.day,f.amount,f.paid,COALESCE(v.ticket,v.id) AS ticket,v.weborder,
+  json_agg(json_build_object('name',l.name,'qty',l.qty,'price',l.price,'product',l.product)
+    ORDER BY l.id) FILTER (WHERE l.id IS NOT NULL) AS lineas
+  FROM fiados f
+  LEFT JOIN ventas v ON v.request=substr(f.request,6) AND f.request LIKE 'sale:%' AND v.en_cuenta IS NULL
+  LEFT JOIN ventas l ON l.en_cuenta IS NULL AND l.qty>0 AND l.payment='Fiado'
+   AND COALESCE('pedido:'||l.weborder,'venta:'||COALESCE(l.ticket,l.id))=
+       COALESCE('pedido:'||v.weborder,'venta:'||COALESCE(v.ticket,v.id))
+  WHERE NOT f.retirado AND f.traslado IS NULL GROUP BY f.id,v.id ORDER BY f.id DESC`)
  datos.abonosTrasladados=Number((await q('SELECT COALESCE(SUM(paid),0) AS total FROM fiados WHERE traslado IS NOT NULL'))[0].total)
  const margen=d=>new Date(Date.parse(day)+d*86400000).toISOString().slice(0,10)
  const rango=[margen(-65),margen(31)]

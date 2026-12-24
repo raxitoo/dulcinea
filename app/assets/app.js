@@ -366,6 +366,7 @@ function cuentasAbiertas(){
       ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${c.day===data.today?'Hoy':short(c.day)} · ${esc(c.clock)}</small>${c.abonos?.length?`<small>Abonado ${money(pagado(c.abonos))} de ${money(c.total)}</small>`:''}</span>
       <strong>${money(c.total-pagado(c.abonos))}</strong>${icon('plus',18)}</button>`).join('')}</div>
     <p class="muted" id="tabEmpty" hidden>No encontré esa cuenta.</p>
+    ${data.admin&&data.walletVentas&&!caja.demo?action('closeRegister','Cerrar caja','wallet','subtle registerClose'):''}
    </section>`;
 }
 function summary(){
@@ -1143,10 +1144,37 @@ function correction(s){
     `<p><b>${esc(s.name)}</b><br>${s.qty?'Precio por unidad · '+money(s.price):'Venta anulada'} · ${dateText(s.day)}<br>${esc(s.payment||'Sin medio')} · ${esc(s.actor||'Demo')}</p>`+
     paymentButton(s)+numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular este producto. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
 }
+function cierreCaja(){
+  const lista=data.openSales;
+  if(!data.admin||!lista?.length)return;
+  const resumen=lista.map(c=>[c.id,c.version,c.total,pagado(c.abonos)]);
+  const pendiente=lista.reduce((n,c)=>n+c.total-pagado(c.abonos),0);
+  const filas=lista.map(c=>{
+    const anticipo=pagado(c.abonos),saldo=c.total-anticipo;
+    return `<div><dt>${esc(c.cliente)} · #${c.id}<small>Consumo ${money(c.total)} · Abonado ${money(anticipo)}</small></dt>
+      <dd>${saldo?money(saldo):'Pagada'}</dd></div>`;
+  }).join('');
+  dialog('Cerrar caja',form('closeRegister',nonce()+hidden('day',data.today)+hidden('resumen',JSON.stringify(resumen))+
+    `<p>${dateText(data.today)} · Se cerrará${lista.length===1?' la cuenta abierta':'n las '+lista.length+' cuentas abiertas'} de todos los turnos. Solo lo pendiente irá a Fiados.</p>
+    <dl class="billDetail" tabindex="0" aria-label="Cuentas del cierre">${filas}</dl>
+    <div class="section-top"><b>Total a fiados</b><strong>${money(pendiente)}</strong></div>
+    <small class="muted">Si falta un abono, regístralo antes de cerrar.</small>`,'Confirmar cierre'));
+}
+function detalleFiado(d){
+  if(!d.lineas?.length)return d.ticket?'<p class="muted">Comprobante sin productos vigentes.</p>':'<p class="muted">Fiado independiente sin productos asociados.</p>';
+  const total=d.lineas.reduce((s,l)=>s+l.qty*l.price,0);
+  const filas=d.lineas.map(l=>`<div><dt class="product-name">${productIcon(data.products.find(p=>p.id===l.product)?.name||l.name)}<span>${esc(l.name)}<small>${num(l.qty)} × ${money(l.price)}</small></span></dt><dd>${money(l.qty*l.price)}</dd></div>`).join('');
+  return `<section><b>${esc(d.name)} · Venta #${d.ticket}${d.weborder?' · Pedido #'+d.weborder:''}</b>
+   <dl class="billDetail">${filas}<div><dt>Consumo</dt><dd>${money(total)}</dd></div>
+   ${total>d.amount?`<div><dt>Abonado antes de fiar</dt><dd>${money(total-d.amount)}</dd></div>`:''}
+   ${d.paid?`<div><dt>Abonos en Wallet</dt><dd>${money(d.paid)}</dd></div>`:''}
+   <div><dt>Saldo pendiente</dt><dd id="debtBalance">${money(d.amount-d.paid)}</dd></div></dl></section>`;
+}
 function accountDialog(d){
-  dialog('Dulcideudor · Abonos',form('account',hidden('id',d.id)+hidden('oldpaid',d.paid)+hidden('oldamount',d.amount)+hidden('oldname',d.name)+
+  dialog('Dulcideudor · Abonos',form('account',detalleFiado(d)+hidden('id',d.id)+hidden('oldpaid',d.paid)+hidden('oldamount',d.amount)+hidden('oldname',d.name)+
   nameField('Nombre del dulcideudor',d.name)+numberField('Deuda inicial (COP)','amount',d.amount)+numberField('Abonos acumulados (COP)','paid',d.paid,0)+
   '<span class="muted">Escribe el total abonado hasta la fecha, incluyendo el último pago.</span>'+ (d.paid<d.amount?action('pagarTodo','Saldar fiado','wallet'):'')+'<div class="section-top"><span>Saldo pendiente</span><b id="outstanding"></b></div>','Actualizar saldo'));
+  if(d.ticket)$('input[name=amount]',modal).readOnly=true;
   updateAccount();
 }
 function updateAccount() {
@@ -1154,6 +1182,7 @@ function updateAccount() {
   if(!f)return;
   f.elements.paid.max=f.elements.amount.value;
   $('#outstanding').textContent=money(Number(f.elements.amount.value)-Number(f.elements.paid.value));
+  if($('#debtBalance',f))$('#debtBalance',f).textContent=$('#outstanding').textContent;
 }
 function alertDialog(){
   const items=stockAlerts();
@@ -1209,7 +1238,7 @@ function go(page,day=data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={reopenSale:'Venta reabierta',changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={closeRegister:'Caja cerrada · Saldos enviados a Fiados',reopenSale:'Venta reabierta',changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -1243,7 +1272,7 @@ modal.addEventListener('submit',async e=>{
     modal.close();
     resetFilters();
     const showTabs=(op==='manageOrder'&&fields.payment==='Cuenta abierta')||op==='reopenSale'||op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
-    const page=showTabs&&!['resumen','ventas'].includes(view.page)?(data.admin?'ventas':'caja'):view.page;
+    const page=op==='closeRegister'?'cartera':showTabs&&!['resumen','ventas'].includes(view.page)?(data.admin?'ventas':'caja'):view.page;
     const fiado=fields.payment==='Fiado'&&['changePayment','closeSale','manageOrder','sale'].includes(op);
     await load(showTabs?null:fields.day||data.day,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
     if(op==='reopenSale'){
@@ -1322,6 +1351,7 @@ document.addEventListener('click',async e=>{
         `<p>¿Cancelar la cuenta de <b>${esc(bill.cliente)}</b> por ${money(bill.total)}? Se devolverán al inventario los productos guardados. No se registrará una venta.</p>`,'Confirmar cancelación'));
       break;
     }
+    case 'closeRegister': cierreCaja();break;
     case 'sale': saleDialog();break;
     case 'debt': dialog('Agregar fiado',form('debt',nonce()+(data.admin?dateField():hidden('day',data.today))+nameField('Nombre del dulcideudor')+numberField('Valor adeudado (COP)','amount')+'<span class="muted">Solo para deudas independientes. Si vendes un producto a crédito usa Nueva venta y elige Fiado.</span>','Guardar deuda'));break;
     case 'product': productDialog();break;
@@ -1542,7 +1572,7 @@ function openDate5(){
  mes(fecha);
 }
 
-if(window.ondasDulcinea?.mostrar||document.body.hasAttribute('data-postal'))motion.intro();
+if(window.ondasDulcinea?.mostrar)motion.intro();
 fromUrl('init');
 })();
 

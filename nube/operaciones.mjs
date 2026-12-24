@@ -65,7 +65,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  }
  if(!admin&&['openSale','closeSale'].includes(op))
   exigir(!lista(p.ajustes??[]).length,'Los abonos registrados se corrigen en Adminea.',403)
- if(['openSale','closeSale','cancelOpenSale','reopenSale'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
+ if(['openSale','closeSale','cancelOpenSale','reopenSale','closeRegister'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
  if(op==='changePayment')return cambiarPago(q,p,actor)
  if(op==='manageOrder')return atender(q,p,actor,today,clock)
  if(op==='team')return equipo(q,p)
