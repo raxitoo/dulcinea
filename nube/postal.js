@@ -2,6 +2,13 @@
 const ornament = side => `<i class="ball ${side}"><i></i></i>`
 const flakes = Array.from({length:46},(_,i)=>
   `<b style="left:${i*37%100}%;font-size:${i%4*4+7}px;animation-duration:${9+i%11}s;animation-delay:-${(i*7.09)%17}s">${i%3?'•':'❄'}</b>`).join('')
+// La zona central queda libre para que se pueda leer la carta.
+const gifts=Array.from({length:40},(_,i)=>{
+ const n=Math.floor(i/2), speed=6+n%6+i%2*.65
+ const color=['#bd2748','#137165','#bc5266','#873764','#047360'][i%5]
+ const ribbon=['#ffe3a2','#ffc379','#fff0d0'][i%3]
+ return `<i class="gift" style="--color:${color};--ribbon:${ribbon};--size:${15+(n*17+i)%24}px;${i%2?'right':'left'}:${(n*37+i*3)%97}%;animation-duration:${speed}s;animation-delay:-${speed*((n*11+i*3)%43)/43}s"><i></i></i>`
+})
 const santa = `<svg viewBox="0 0 122 84" aria-hidden="true">
  <ellipse cx="55" cy="79" rx="37" ry="3" fill="#f8bb9977"/>
  <g class="bounce">
@@ -28,9 +35,9 @@ const santa = `<svg viewBox="0 0 122 84" aria-hidden="true">
  </g></svg>`
 
 // Campanas de «Noche de paz», con un bajo suave y armónicos de caja de música.
-function villancico(button){
+function villancico(){
  const melody='G4:3 A4:1 G4:2 E4:6 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 B4:6 C5:4 C5:2 G4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 A4:4 A4:2 C5:3 B4:1 A4:2 G4:3 A4:1 G4:2 E4:6 D5:4 D5:2 F5:3 D5:1 B4:2 C5:6 E5:6 C5:2 G4:2 E4:2 G4:3 F4:1 D4:2 C4:12'
- let ctx, timer, muted=false, next, origin, index=0
+ let ctx, timer, next, origin, index=0
  const notes=[]
  const chords=['CEG','CEG','CEG','CEG','GBD','GBD','CEG','CEG','FAC','FAC','CEG','CEG','FAC','FAC','CEG','CEG','GBD','GBD','CEG','CEG','CEG','GBD','CEG','CEG']
  let tick=0
@@ -41,7 +48,7 @@ function villancico(button){
  chords.forEach((chord,i)=>[...chord].forEach((n,j)=>notes.push([6*i+j*2,n+(j&&n<chord[0]?4:3),.019])))
  notes.sort((a,b)=>a[0]-b[0])
  function play(){
-   if(ctx?.state!=='running'||muted||document.hidden)return
+   if(ctx?.state!=='running'||document.hidden)return
    if(origin===undefined)origin=ctx.currentTime+.03
    while((next=origin+notes[index][0]*.35)<ctx.currentTime+.45){
      const [,note,volume]=notes[index]
@@ -57,41 +64,33 @@ function villancico(button){
      if(++index===notes.length){index=0;origin+=tick*.35}
    }
  }
- function state(){
-   const on=ctx?.state==='running'&&!muted
-   button.setAttribute('aria-pressed',String(on))
-   button.setAttribute('aria-label',on?'Silenciar música':'Activar música')
-   button.querySelector('span').textContent=on?'Silenciar':'Música'
-   play()
- }
  function start(){
-   if(muted||document.hidden)return
+   if(document.hidden)return
    try{
      if(!ctx){
        ctx=new (window.AudioContext||window.webkitAudioContext)()
-       ctx.onstatechange=state
+       ctx.onstatechange=play
        timer=setInterval(play,220)
      }
      if(ctx.state!=='running')ctx.resume().catch(()=>{})
-     state()
-   }catch{button.hidden=true}
+     play()
+   }catch{}
  }
- function gesture(e){if(!e.composedPath().includes(button))start()}
  function visibility(){if(document.hidden)ctx?.suspend().catch(()=>{});else start()}
- button.onclick=()=>{
-   muted=!muted&&ctx?.state==='running'
-   if(muted){ctx.suspend().catch(()=>{});state()}else start()
- }
- document.addEventListener('click',gesture,true)
- document.addEventListener('keydown',gesture,true)
  document.addEventListener('visibilitychange',visibility)
  start()
- return ()=>{
+ function close(){
    clearInterval(timer)
-   document.removeEventListener('click',gesture,true)
-   document.removeEventListener('keydown',gesture,true)
    document.removeEventListener('visibilitychange',visibility)
    if(ctx){ctx.onstatechange=null;ctx.close().catch(()=>{})}
+ }
+ return (tap,remaining)=>{
+   if(tap&&remaining>0&&ctx?.state!=='running'){
+     start()
+     // Si el navegador exigía un toque, las campanas acompañan la entrada habitual.
+     clearInterval(timer)
+     setTimeout(close,Math.min(remaining,2500))
+   }else close()
  }
 }
 
@@ -119,11 +118,22 @@ export function postal(end,done){
  .sign strong{background:linear-gradient(#ffedc1,#edbd85);color:transparent;-webkit-mask:var(--brand) center/contain no-repeat;mask:var(--brand) center/contain no-repeat}
  }
  .date{font:bold 10px/1.5 N,system-ui,sans-serif;letter-spacing:.32em;color:#ffdfb7;margin:0 0 12px}
- button{cursor:pointer;border:0;color:inherit;font:700 14px N,system-ui,sans-serif;touch-action:manipulation}
- button:focus-visible{outline:2px solid #fff;outline-offset:4px}
- #music{position:fixed;z-index:3;right:12px;top:max(8px,env(safe-area-inset-top));padding:10px 12px;background:#350719b8;border-radius:24px;font-size:13px;color:#ffe6c1}
- #go{min-width:172px;padding:13px 23px;border-radius:40px;background:linear-gradient(108deg,#ffebc5,#f3c38d);color:#4c1024;box-shadow:0 3px 24px #18001952}
- #go{margin-top:9px}#go:hover{filter:brightness(1.1)}
+ dialog{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+ .gifts{position:absolute;inset:0;pointer-events:none}
+ .gift{position:absolute;top:-70px;display:block;width:var(--size);height:calc(var(--size)*.82);border-radius:2px;background:linear-gradient(90deg,transparent 40%,var(--ribbon) 40% 59%,transparent 59%),linear-gradient(#2c002760,transparent 45%),var(--color);box-shadow:inset 0 -2px 4px #1e001955,0 4px 9px #1200104a;animation:fall linear infinite}
+ .gift:before{content:'';position:absolute;top:-15%;left:-6%;width:112%;height:26%;border-radius:2px;background:linear-gradient(90deg,transparent 40%,var(--ribbon) 40% 59%,transparent 59%),linear-gradient(#ffffff44,transparent),var(--color);box-shadow:0 2px 2px #18001855}
+ .gift i:before,.gift i:after{content:'';position:absolute;bottom:113%;width:34%;height:25%;border:2px solid var(--ribbon);border-radius:85% 85% 0 85%;right:46%;transform-origin:bottom right;transform:rotate(12deg)}
+ .gift i:after{right:auto;left:46%;transform-origin:bottom left;transform:scaleX(-1) rotate(12deg) translateX(-100%)}
+ .gifts{width:max(10%,calc(50% - 290px))}
+ .gifts.end{left:auto;right:0}.gifts.end .gift{margin-right:calc(-.85 * var(--size))}
+ @keyframes fall{0%{transform:translate(-50%,0) rotate(-28deg)}40%{transform:translate(-20%,calc(40vh + 50px)) rotate(26deg)}100%{transform:translate(-56%,calc(100vh + 140px)) rotate(-35deg)}}
+ @media(max-width:760px){
+ .gifts{width:8%}
+ .gift{width:16px;height:14px;opacity:.8}
+ .gift:nth-child(n+13){display:none}
+ .letter{width:min(92%,460px)}
+ .gift i:before,.gift i:after{border-width:1px}
+ }
  .track{width:min(104%,520px);height:clamp(54px,9vh,92px);position:relative;overflow:hidden;flex-shrink:0;mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent)}
  .track:after{content:'';position:absolute;inset:auto 0 6% 0;height:1px;background:linear-gradient(90deg,transparent,#ffc484,transparent)}
  svg{height:95%;position:absolute;left:0;bottom:4%;animation:run 9s linear -3.4s infinite}
@@ -142,13 +152,13 @@ export function postal(end,done){
  @keyframes run{from{left:0;transform:translateX(-100%)}to{left:100%}}
  @keyframes step{from{transform:rotate(-32deg)}to{transform:rotate(36deg)}}
  @keyframes bob{to{transform:translateY(-3px)}}
- @media(max-width:760px){.ball{top:35px;left:4%;--size:clamp(36px,10vw,54px)}.right{top:35px;left:auto;right:4%}#music{right:50%;transform:translateX(50%)}article{padding-top:66px}.date{margin-bottom:17px}}
+ @media(max-width:760px){.ball{top:35px;left:4%;--size:clamp(36px,10vw,54px)}.right{top:35px;left:auto;right:4%}article{padding-top:66px}.date{margin-bottom:17px}}
  @media(max-width:360px),(max-height:690px){article{padding-left:15px;padding-right:15px;padding-bottom:12px}p{font-size:14px;line-height:1.34;margin-top:9px}.love{margin-top:10px;font-size:24px}.sign strong{height:31px}.track{height:49px}h2{margin:0}h1{font-size:44px}}
- @media(max-height:630px){.date{display:none}article{padding-top:50px;padding-bottom:8px}.ball{top:12px}p{margin-top:7px;line-height:1.3}.track{height:45px}.love{margin-top:6px}#go{margin-top:5px;padding:11px 22px}}
- @media(prefers-reduced-motion:reduce){*,.second,.arm,.leg{animation:none!important}svg{left:50%;transform:translateX(-50%)}b{top:20%;display:none}}
+ @media(max-height:630px){.date{display:none}article{padding-top:50px;padding-bottom:8px}.ball{top:12px}p{margin-top:7px;line-height:1.3}.track{height:45px}.love{margin-top:6px}}
+ @media(prefers-reduced-motion:reduce){*,.second,.arm,.leg{animation:none!important}svg{left:50%;transform:translateX(-50%)}b,.gifts{display:none}}
  </style>
  <dialog aria-labelledby="greet">
- <div aria-hidden="true" class="decor">${flakes}${ornament('left')}${ornament('right')}</div>
+ <div aria-hidden="true" class="decor">${flakes}<div class="gifts">${gifts.filter((_,i)=>i%2===0).join('')}</div><div class="gifts end">${gifts.filter((_,i)=>i%2).join('')}</div>${ornament('left')}${ornament('right')}</div>
  <section class="scroll"><article>
  <div class="letter">
  <div class="date">24 · DICIEMBRE · 2026</div>
@@ -161,9 +171,7 @@ export function postal(end,done){
  <div class="sign"><strong style="--brand:url(/assets/ceege.svg)">Ceege</strong>&amp;<strong style="--brand:url(/assets/raxt.png)">RAXT</strong></div>
  </div>
  <div aria-hidden="true" class="track">${santa}</div>
- <button id="go">Continuar &nbsp; →</button>
  </article></section>
- <button id="music" aria-pressed="false">♫ &nbsp;<span>Música</span></button>
  </dialog>`
  const dialog=root.querySelector('dialog')
  const font=document.createElement('style')
@@ -172,18 +180,21 @@ export function postal(end,done){
  document.body.append(host)
  try{dialog.showModal()}catch{dialog.setAttribute('open','')}
  root.querySelector('.scroll').scrollTop=0
- const stop=villancico(root.querySelector('#music'))
+ const stop=villancico()
  const expiry=setTimeout(finish,Math.max(0,end-Date.now()))
  function check(){if(Date.now()>=end)finish()}
- function finish(){
+ function finish(tap=false){
    if(!host.isConnected)return
-   clearTimeout(expiry);stop()
+   clearTimeout(expiry);stop(tap,end-Date.now())
    document.removeEventListener('visibilitychange',check)
    window.removeEventListener('pageshow',check)
    dialog.close?.();host.remove();font.remove();done()
  }
  document.addEventListener('visibilitychange',check)
  window.addEventListener('pageshow',check)
- root.querySelector('#go').onclick=finish
+ dialog.onclick=e=>{e.stopPropagation();finish(true)}
+ dialog.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();finish(true)}
+ }
  dialog.oncancel=e=>{e.preventDefault();finish()}
 }

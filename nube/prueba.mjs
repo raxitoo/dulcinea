@@ -92,6 +92,19 @@ test('Activación privada, tres perfiles, pedido, QR, factura, inventario y Wall
  assert.deepEqual(d.products.filter(p=>p.category==='Peceras').map(p=>p.price).sort(),[25000,45000,60000])
  await cajero('/login',{email:d.team[0].email,password},303)
  intro(await cajero('/'))
+ await t.test('Postal de Nochebuena solo en la sesión de administración',async()=>{
+  const hoy=hora().slice(0,10)==='2026-12-24'
+  assert.equal((await jefe('/')).includes('data-postal'),hoy)
+  assert(!(await cajero('/')).includes('data-postal'))
+  assert(!lobby.includes('data-postal')&&!(await cliente('/carta/')).includes('data-postal'))
+  await cajero('/postal-navidad',null,404)
+  await cliente('/postal-navidad',null,404)
+  const js=await jefe('/postal-navidad',null,hoy?200:404)
+  if(hoy){
+   assert.match(js,/Dayani y David/)
+   assert.doesNotMatch(js,/<button/)
+  }
+ })
  const parcial=await cajero('/datos')
  assert(!parcial.admin&&!parcial.sales.length&&!parcial.totals&&!parcial.team&&!parcial.debts&&!parcial.expenses)
  await cajero('/expense',{amount:5},403)

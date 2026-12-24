@@ -1,8 +1,10 @@
 import plantillas from '../.nube/plantillas.mjs'
 import {verificador} from './acceso.mjs'
 export const html=(s,status=200)=>new Response(s,{status,headers:{'Content-Type':'text/html; charset=utf-8'}})
-export function panel(user){
- return html(plantillas.equipo.replace('<!--session-->',`<input type="hidden" name="csrf" value="${user.csrf}">`))
+export const postal=()=>new Response(plantillas.postal,{headers:{'Content-Type':'text/javascript; charset=utf-8'}})
+export function panel(user,navidad=false){
+ const equipo=navidad&&user.admin?plantillas.equipo.replace('<body>','<body data-postal>'):plantillas.equipo
+ return html(equipo.replace('<!--session-->',`<input type="hidden" name="csrf" value="${user.csrf}">`))
 }
 export const portada=()=>html(plantillas.entrada)
 export const menu=()=>html(plantillas.carta)

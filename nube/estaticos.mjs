@@ -3,7 +3,7 @@ import {verificarCatalogo} from '../carta-publica/validar.mjs'
 verificarCatalogo('app/carta/seleccion.json')
 await mkdir('.nube',{recursive:true})
 const html=async name=>(await readFile('app/'+name,'utf8')).replaceAll('"assets/','"/assets/')
-const plantillas={entrada:await html('assets/entrada.html'),equipo:await html('caja.html'),carta:(await html('carta/index.html'))
+const plantillas={postal:await readFile('nube/postal.js','utf8'),entrada:await html('assets/entrada.html'),equipo:await html('caja.html'),carta:(await html('carta/index.html'))
  .replaceAll('href="192.png"','href="/carta/192.png"')
  .replace('href="app.webmanifest"','href="/carta/app.webmanifest"')
  .replace('href="carta.css"','href="/carta/carta.css"')

@@ -1542,7 +1542,7 @@ function openDate5(){
  mes(fecha);
 }
 
-if(window.ondasDulcinea?.mostrar)motion.intro();
+if(window.ondasDulcinea?.mostrar||document.body.hasAttribute('data-postal'))motion.intro();
 fromUrl('init');
 })();
 

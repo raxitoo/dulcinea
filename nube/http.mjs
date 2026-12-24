@@ -1,6 +1,6 @@
 import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
-import {portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
+import {postal,portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
@@ -29,7 +29,7 @@ async function servir(req,tx){
   if(path==='carta'||path==='carta/')return menu()
   if(path==='equipo'||path==='equipo/')return go('/')
   if(!path&&perfil!=='admin'&&!getCookie(req,'caja'))return inicial()
-  if(!['','datos','salud','carta/datos','activar'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
+  if(!['','datos','salud','carta/datos','activar','postal-navidad'].includes(path)&&!/^((carta\/)?foto|carta\/qr)\//.test(path))return json({error:'Ruta desconocida.'},404)
  }
  const sesion=getCookie(req,'caja'),visita=getCookie(req,'visita')
  const ip=req.headers.get('cloudfront-viewer-address')?.replace(/:\d+$/,'')||req.headers.get('x-forwarded-for')?.split(',').at(-1).trim()||'local'
@@ -93,8 +93,10 @@ async function servir(req,tx){
    return res
   }
   const user=await entrar(q,sesion)
+  const navidad=today==='2026-12-24'&&user?.admin===true
+  if(!post&&path==='postal-navidad')return navidad?postal():json({error:'Ruta desconocida.'},404)
   if(!post&&path===''){
-   if(user)return panel(user)
+   if(user)return panel(user,navidad)
    // En el primer acceso el negocio todavía no dispone de un código TOTP.
    if(perfil==='admin'&&await estadoAlta(q)==='pendiente')return go('/activar')
    return inicial()
