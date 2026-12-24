@@ -96,13 +96,31 @@ else window.motion=(()=>{
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   let animation=0,relojCarga;
   // La entrada vertical solo anima capas pequeñas. No depende de la pantalla de perfil.
-  function intro(replay=false){
+  let postalActiva=false;
+  function intro(replay=false,continuar=false){
+    if(postalActiva)return;
     if(document.querySelector('.intro'))return;
     const info=window.ondasDulcinea;
     if(!info?.reloj)return;
     if(document.hidden){
       const visible=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',visible);intro(replay)}};
       document.addEventListener('visibilitychange',visible);
+      return;
+    }
+    // Colombia es UTC−5. La postal no se descarga en ninguna otra fecha.
+    const fin=Date.parse('2026-12-25T00:00:00-05:00'), ahora=Date.now();
+    if(!continuar&&ahora>=fin-86400000&&ahora<fin&&location.protocol!=='file:'){
+      postalActiva=true;
+      const fondo=document.createElement("div");
+      fondo.style.cssText="position:fixed;inset:0;z-index:2147483646;background:#320718;visibility:visible!important";
+      document.body.append(fondo);
+      const seguir=()=>{if(postalActiva){fondo.remove();postalActiva=false;intro(replay,true)}};
+      const limite=setTimeout(seguir,3000);
+      import('/assets/navidad.js').then(({postal})=>{
+        clearTimeout(limite);
+        if(postalActiva&&Date.now()<fin){postal(fin,seguir);fondo.remove()}
+        else seguir();
+      }).catch(()=>{clearTimeout(limite);seguir()});
       return;
     }
     const portada=document.body.classList.contains('portada');

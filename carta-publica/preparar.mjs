@@ -4,7 +4,7 @@ import {mkdir,copyFile,readFile,writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const recursos={
- assets:'firma.css firma.js ceege.svg Dulcinea.png Nunito-400.ttf Nunito-700.ttf perfil.png dulce.js intro.css ondas.js movimiento.js cristal.css dulciclientes.png monograma.png logo.png',
+ assets:'navidad.js GreatVibes.ttf OFL-GreatVibes.txt raxt.png firma.css firma.js ceege.svg Dulcinea.png Nunito-400.ttf Nunito-700.ttf perfil.png dulce.js intro.css ondas.js movimiento.js cristal.css dulciclientes.png monograma.png logo.png',
  carta:'192.png Dulcinea.png app.webmanifest carta.css radio.css sw.js carta.js beneficios.js radio.js seleccion.json portada.jpg bebidas.jpg cervezas.jpg granizados.jpg licores.jpg peceras.jpg simbolo.jpg'
 }
 for(const [ruta,nombres] of Object.entries(recursos)){
