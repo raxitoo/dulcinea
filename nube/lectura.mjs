@@ -26,10 +26,12 @@ export async function caja(q,user,seleccion,{jornada:today,adelantada}){
  const datos={today,corte,adelantada,firstDay:inicio,day,admin,orders,shop:await tienda(q),qr:await qr(q),cloudAI:false,practice:false}
  const actor=admin?null:user.email,siguiente=desplazar(day,1)
  const anterior=desplazar(day,-1)
- for(const c of await q('SELECT day,fecha,clock FROM cierres_caja WHERE day IN ($1,$2)',anterior,day)){
-  if(c.day===day)datos.cierre=c
-  else datos.aperturaManual=c
- }
+ // Al tocar otro día, el calendario utiliza la lectura del mes sin recargar la caja.
+ const desde=admin?desplazar(day,-31):anterior,hasta=admin?desplazar(day,31):day
+ const cortes=await q('SELECT day,fecha,clock FROM cierres_caja WHERE day BETWEEN $1 AND $2 ORDER BY day',desde,hasta)
+ if(admin)datos.cierres=Object.fromEntries(cortes.map(c=>[c.day,c]))
+ datos.cierre=cortes.find(c=>c.day===day)
+ datos.aperturaManual=cortes.find(c=>c.day===anterior)
  const filtro=[day,siguiente,actor]
  datos.openSales=(await q('SELECT id,cliente,day,clock,jornada,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
   ...enJornada(c),cart:lineas.map(({id,qty,quoted,extras,name,especial})=>({id,qty,quoted,extras,name,especial}))

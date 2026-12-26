@@ -64,9 +64,11 @@ const palette=['#ff438c','#f7c469','#ffa091','#b46995','#f7eada'];
 const view={rank:'top',page:'resumen',period:'month',range:7,style:'line',visible:true,query:'',filter:'all',limit:20};
 let data, chartState, toastTimer, inFlight=0, submitting=false;
 
-function tramoCaja(day){
-  const limite=(marca,dia)=>marca?short(marca.fecha)+' · '+esc(marca.clock):short(dia)+' · '+data.corte;
-  return limite(day===data.day&&data.aperturaManual,day)+' → '+limite(day===data.day&&data.cierre,D.shift(day,1));
+function tramoCaja(day,datos=data){
+  const limite=(marca,dia)=>marca?short(marca.fecha)+' · '+esc(marca.clock):short(dia)+' · '+datos.corte;
+  const apertura=datos.cierres?.[D.shift(day,-1)]||(day===datos.day&&datos.aperturaManual);
+  const cierre=datos.cierres?.[day]||(day===datos.day&&datos.cierre);
+  return limite(apertura,day)+' → '+limite(cierre,D.shift(day,1));
 }
 const fechaMovimiento=r=>dateText(r.fechaReal||r.day)+(r.clock?' · '+esc(r.clock):'')+(r.fechaReal?' · Caja del '+short(r.day):'');
 function indicadorCaja(){
@@ -1629,7 +1631,7 @@ function openDate5(){
    const gastos=cache.expenses.filter(v=>v.day===fecha).reduce((a,g)=>a+g.amount,0);
    const detalle=$('.diaDetalle',raiz);
    detalle.innerHTML=`<div><span>${week[D.parse(fecha).getUTCDay()]} · ${dateText(fecha)}</span><strong>${money(t.amount)}</strong></div>
-     <div><b>${num(t.entries)} ${t.entries===1?'venta':'ventas'} · ${num(t.units)} uds.</b><span>Gastos ${money(gastos)}</span></div>${data.corte?`<small>${tramoCaja(fecha)}</small>`:''}`;
+     <div><b>${num(t.entries)} ${t.entries===1?'venta':'ventas'} · ${num(t.units)} uds.</b><span>Gastos ${money(gastos)}</span></div>${data.corte?`<small>${cache.cierres?.[fecha]?'Caja cerrada · ':''}${tramoCaja(fecha,cache)}</small>`:''}`;
    const abrir=$('[data-act="lookup"]',raiz);
    abrir.dataset.date=fecha;
    abrir.textContent='Ver ventas del '+short(fecha);
