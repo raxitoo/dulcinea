@@ -1,5 +1,6 @@
 import {cambiarPago} from './pagos.mjs'
 import {lista,exigir,numero,texto,validarId,fecha} from './base.mjs'
+import {diaCaja} from './jornada.mjs'
 import {registrar,atender} from './pedidos.mjs'
 import {cotizar,cuentaAbierta} from './cuentas.mjs'
 import {medios,qrTipos} from './lectura.mjs'
@@ -54,24 +55,25 @@ async function corregir(q,p){
  exigir(ok.length,'Existencias insuficientes.')
  await q('UPDATE ventas SET qty=$1 WHERE id=$2',qty,s.id)
 }
-export async function cambioCaja(q,op,p,user,today,clock){
+export async function cambioCaja(q,op,p,user,civil,clock){
+ const today=diaCaja(civil,clock)
  const {admin,email:actor}=user
  exigir(admin||['sale','debt','manageOrder','openSale','closeSale','reopenSale','changePayment','correct'].includes(op),'Acceso solo para administración.',403)
  // Los cierres son del empleado que los registró. El día viene del servidor.
  if(!admin&&['reopenSale','changePayment','correct'].includes(op)){
-  const [propia]=await q(`SELECT 1 FROM ventas WHERE id=$1 AND actor=$2 AND day=$3 AND en_cuenta IS NULL`,numero(p.id,1),actor,today)
-  exigir(propia,'Solo puedes corregir tus ventas de hoy.',403)
+  const [propia]=await q(`SELECT day,clock FROM ventas WHERE id=$1 AND actor=$2 AND en_cuenta IS NULL`,numero(p.id,1),actor)
+  exigir(propia&&diaCaja(propia.day,propia.clock)===today,'Solo puedes corregir tus ventas de la caja actual.',403)
   exigir(p.abono===undefined,'Los abonos registrados se corrigen en Adminea.',403)
  }
  if(!admin&&['openSale','closeSale'].includes(op))
   exigir(!lista(p.ajustes??[]).length,'Los abonos registrados se corrigen en Adminea.',403)
- if(['openSale','closeSale','cancelOpenSale','reopenSale','closeRegister'].includes(op))return cuentaAbierta(q,op,p,actor,today,clock)
+ if(['openSale','closeSale','cancelOpenSale','reopenSale','closeRegister'].includes(op))return cuentaAbierta(q,op,p,actor,civil,clock)
  if(op==='changePayment')return cambiarPago(q,p,actor)
- if(op==='manageOrder')return atender(q,p,actor,today,clock)
+ if(op==='manageOrder')return atender(q,p,actor,civil,clock)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
  if(op==='fiel'){
-  const nuevo=await q('INSERT INTO fieles(telefono,desde) VALUES($1,$2) ON CONFLICT(telefono) DO NOTHING RETURNING id',telefono(p.telefono),today)
+  const nuevo=await q('INSERT INTO fieles(telefono,desde) VALUES($1,$2) ON CONFLICT(telefono) DO NOTHING RETURNING id',telefono(p.telefono),civil)
   exigir(nuevo.length,'Este número ya está registrado.')
   return
  }
@@ -103,8 +105,9 @@ export async function cambioCaja(q,op,p,user,today,clock){
   return
  }
  exigir(['sale','debt','expense'].includes(op),'Operación desconocida.',404)
- const day=fecha(p.day,today)
- exigir(admin||day===today,'El personal solo registra hoy.')
+ // El formulario actual puede haberse abierto antes de las 06:00.
+ const day=p.jornada==='actual'?today:fecha(p.day,today)
+ exigir(admin||day===today,'El personal solo registra en la caja actual.')
  const req=validarId(p.request)
  if(op==='expense'){
   exigir(gastos.includes(p.category))
@@ -119,7 +122,7 @@ export async function cambioCaja(q,op,p,user,today,clock){
  const {lineas,total}=await cotizar(q,p)
  let ticket=null
  for(const [i,l] of lineas.entries()){
-  const fila=await registrar(q,{actor,day,clock:day===today?clock:null,req:i?req+':'+i:req,
+  const fila=await registrar(q,{actor,day:day===today?civil:day,clock:day===today?clock:null,req:i?req+':'+i:req,
    prod:l,qty:l.qty,price:l.quoted,name:l.name,payment,ticket,cliente:payment==='Fiado'?texto(p.name):null})
   ticket??=fila
  }

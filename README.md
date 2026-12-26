@@ -10,7 +10,15 @@ Dulcinea tiene una carta pública y un área de trabajo con dos perfiles. La ver
 | `/` con acceso de personal | Ventas, fiados, preparación y cobro de pedidos. |
 | `/` con acceso de administración | Inventario, fotos, QR, equipo, pedidos, informes de ventas, gastos, rotación y cartera. |
 
-Los importes están en pesos colombianos. El calendario usa UTC−5. Una venta se contabiliza al confirmar la entrega. Los medios de pago y los QR registran la forma de cobro. El operador verifica el ingreso con su proveedor. La tarjeta es una vista de la caja.
+Los importes están en pesos colombianos. La hora corresponde a Colombia (UTC−5). Una venta se contabiliza al confirmar la entrega. Los medios de pago y los QR registran la forma de cobro. El operador verifica el ingreso con su proveedor. La tarjeta es una vista de la caja.
+
+## Jornada de caja en Adminea y Dulcipersonal
+
+Cada caja de Amplify empieza a las **06:00 de Colombia** y termina justo antes de las **06:00 del día siguiente**. La fecha que se elige es la de apertura. Por ejemplo, una venta del 28 a las 05:59 entra en la caja del 27 y otra del 28 a las 06:00 entra en la del 28.
+
+Las ventas y los fiados vinculados se agrupan por la hora del cobro o cierre. Cada abono se cuenta en la jornada en que se recibió. El calendario aplica el mismo criterio al historial sin alterar las fechas ni las horas originales. Un registro manual sin hora conserva la fecha de caja indicada. El personal puede corregir sus propias ventas durante la jornada vigente.
+
+El cambio de fecha es automático. **Cerrar caja** sigue pidiendo confirmación para pasar los saldos pendientes a Fiados. Si la vista de confirmación queda abierta durante el cambio de jornada, hay que revisar los saldos de nuevo. La ruleta y los premios de la carta conservan el calendario civil.
 
 ## Nueva venta
 

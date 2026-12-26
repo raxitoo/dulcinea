@@ -5,6 +5,7 @@ import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {postal,portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {plazoSesion,renovar,entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
+import {diaCaja} from './jornada.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
@@ -160,7 +161,7 @@ async function servir(req,tx){
    }
    return mantener(json(await verCola(q)))
   }
-  if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),today)))
+  if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),diaCaja(today,clock))))
   exigir(post&&user.csrf===p.csrf,'Recarga la página.',403)
   if(path==='logout'){
    await q('DELETE FROM sesiones WHERE token=$1',sha(sesion))
@@ -172,7 +173,9 @@ async function servir(req,tx){
    const resultado=await apertura(q,user,path,p)
    return json(resultado,resultado.error?403:200)
   }
-  await cambioCaja(q,path,p,user,today,clock)
+  // Tomar la hora después del bloqueo por si la transacción esperó durante el corte.
+  const momento=hora()
+  await cambioCaja(q,path,p,user,momento.slice(0,10),momento.slice(11,16))
   return json({ok:true})
  })
 }

@@ -64,6 +64,13 @@ const palette=['#ff438c','#f7c469','#ffa091','#b46995','#f7eada'];
 const view={rank:'top',page:'resumen',period:'month',range:7,style:'line',visible:true,query:'',filter:'all',limit:20};
 let data, chartState, toastTimer, inFlight=0, submitting=false;
 
+const tramoCaja=day=>short(day)+' · '+data.corte+' → '+short(D.shift(day,1))+' · '+data.corte;
+const fechaMovimiento=r=>dateText(r.fechaReal||r.day)+(r.clock?' · '+esc(r.clock):'')+(r.fechaReal?' · Caja del '+short(r.day):'');
+function indicadorCaja(){
+  if(!data.corte||['inventario','cartera','fieles'].includes(view.page))return '';
+  const dia=data.day;
+  return `<div class="jornada"><b>${dia===data.today?'Caja actual':'Caja consultada'}</b><span>${tramoCaja(dia)}</span></div>`;
+}
 const dayTotal=()=>D.trend(data,1)[0];
 const balance=()=>data.debts.reduce((n,d)=>n+d.amount-d.paid,0);
 const stockAlerts=()=>data.products.filter(p=>!p.free&&p.stock<p.pack);
@@ -103,7 +110,7 @@ function nav(){
 }
 function pageHead() {
   const name={resumen:'Inicio',inventario:'Inventario',ventas:'Ventas',cartera:'Wallet',fieles:'Wallet',gastos:'Wallet',informes:'Wallet',pedidos:'Pedidos',card:'DULCICARD',caja:'Registro de caja'}[view.page];
-  const dateButton=`<button type="button" class="subtle choose-day" data-act="date">${icon('calendar',18)}${data.day===data.today?'Hoy, ':''}${dateText(data.day)}</button>`;
+  const dateButton=`<button type="button" class="subtle choose-day" data-act="date">${icon('calendar',18)}${!data.corte&&data.day===data.today?'Hoy, ':''}${dateText(data.day)}</button>`;
   const main=view.page==='fieles'?action('fiel','Registrar','plus','primary'):view.page==='pedidos'?(data.admin?action('shop','Dulciclientes','bag','primary'):''):view.page==='gastos'?action('newExpense','Registrar gasto','plus','primary'):view.page==='inventario'?action('product','Agregar producto','plus','primary'):view.page==='cartera'?action('debt','Agregar fiado','plus','primary'):action('sale','Nueva venta','plus','primary');
   document.title=data.admin?'Adminea':'Dulcipersonal';
   return `<div class="page-head"><h1>${Dulce.tile(({resumen:'grid',inventario:'box',ventas:'sales',cartera:'wallet',fieles:'user',gastos:'coin',informes:'bars',pedidos:'bag',card:'card',caja:'sales'})[view.page])}<span>${name}</span></h1><div class="group">${(['inventario','cartera','fieles','caja'].includes(view.page)||!data.admin)?'':dateButton}${['caja','informes'].includes(view.page)?'':main}</div></div>`;
@@ -317,7 +324,7 @@ function receipts(){
 function openReceipt(id){
   const s=receipts().find(r=>r.id===id);
   if(s.lines.length===1)return correction(s.lines[0]);
-  dialog('Venta #'+s.id,`${cuentaCerrada(s)}<p class="muted">${dateText(s.lines[0].day)} · ${esc(s.payment)} · ${esc(s.lines[0].actor||'Demo')}</p>
+  dialog('Venta #'+s.id,`${cuentaCerrada(s)}<p class="muted">${fechaMovimiento(s.lines[0])} · ${esc(s.payment)} · ${esc(s.lines[0].actor||'Demo')}</p>
    <div class="receiptLines">${s.lines.map(l=>`<button type="button" data-act="editLine" data-id="${l.id}"><span>${esc(l.name)}<small>${l.qty?num(l.qty)+' × '+money(l.price):'Anulada'}</small></span><b>${money(l.qty*l.price)}</b>${icon('edit',16)}</button>`).join('')}</div>
    <div class="section-top"><b>Total</b><strong>${money(s.total)}</strong></div>${paymentButton(s.lines[0])}`);
 }
@@ -330,8 +337,8 @@ function saleLine(s) {
   const label=s.lines[0].weborder?'Pedido #'+s.lines[0].weborder+(s.cliente?' · '+s.cliente:''):s.cuenta?s.cliente+' · #'+s.cuenta:many?'Venta #'+s.id:s.name;
   const detail=many||s.cuenta||s.lines[0].weborder?`<small class="saleSummary">${esc(s.name)}</small>`:'';
   return `<button type="button" class="line sales-line" data-act="editSale" data-id="${s.id}">
-    <span class="product-name">${many?titleIcon('cart'):productIcon(s.name)}<span>${esc(label)}${detail}<small class="method">${esc(s.payment||'Sin medio')}${pending>0?' · Debe '+money(pending):''}</small>${s.qty?'':' <span class="inactive">Anulada</span>'}</span></span>
-    <span class="dim">${s.clock?esc(s.clock):'Sin hora'}</span><span>${num(s.qty)} ud${s.qty===1?'':'s'}.</span>
+    <span class="product-name">${many?titleIcon('cart'):productIcon(s.name)}<span>${esc(label)}${detail}<small class="method">${esc(s.payment||'Sin medio')}${pending>0?' · Debe '+money(pending):''}</small>${s.lines[0].fechaReal?`<small class="horaMovil">${short(s.lines[0].fechaReal)} · ${esc(s.clock)}</small>`:''}${s.qty?'':' <span class="inactive">Anulada</span>'}</span></span>
+    <span class="dim">${s.clock?esc(s.clock):'Sin hora'}${s.lines[0].fechaReal?`<small class="diaReal">${short(s.lines[0].fechaReal)}</small>`:''}</span><span>${num(s.qty)} ud${s.qty===1?'':'s'}.</span>
     <b>${money(s.total)}</b><span class="more">${icon('more',19)}</span>
   </button>`;
 }
@@ -363,7 +370,7 @@ function cuentasAbiertas(){
     <p class="muted">Saldo pendiente · Toca una cuenta para agregar productos, abonar o cobrar.</p>
     ${lista.length>4?`<label class="search">${icon('search',18)}<input id="tabSearch" placeholder="Buscar cuenta" aria-label="Buscar cuenta" type="search" autocomplete="off"></label>`:''}
     <div class="openRows">${lista.map(c=>`<button type="button" data-act="resumeSale" data-id="${c.id}">
-      ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${c.day===data.today?'Hoy':short(c.day)} · ${esc(c.clock)}</small>${c.abonos?.length?`<small>Abonado ${money(pagado(c.abonos))} de ${money(c.total)}</small>`:''}</span>
+      ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${short(c.fechaReal||c.day)} · ${esc(c.clock)}</small>${c.abonos?.length?`<small>Abonado ${money(pagado(c.abonos))} de ${money(c.total)}</small>`:''}</span>
       <strong>${money(c.total-pagado(c.abonos))}</strong>${icon('plus',18)}</button>`).join('')}</div>
     <p class="muted" id="tabEmpty" hidden>No encontré esa cuenta.</p>
     ${data.admin&&data.walletVentas&&!caja.demo?action('closeRegister','Cerrar caja','wallet','subtle registerClose'):''}
@@ -444,7 +451,8 @@ function medios(){
  for(const r of data.sales)incluir(r.payment||'Sin clasificar',r.price*r.qty-pagado(r.abonos));
  for(const a of data.abonosDia||[])incluir(a.medio,a.importe);
  for(const [k,v] of report)if(!v)report.delete(k);
- dialog('Medios de pago',`<p>${dateText(data.day)} · Ventas y abonos</p><dl>${Array.from(report,([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+money(value)+'</dd></div>').join('')}<div><dt>Total sin fiados ni pendientes</dt><dd>${money([...report].reduce((sum,[k,v])=>sum+(['Fiado','Sin clasificar'].includes(k)?0:v),0))}</dd></div></dl><p class="muted">Incluye los abonos de cuentas abiertas en la fecha de recepción. Al cerrar solo se suma el saldo. Los abonos de Wallet se revisan por separado.</p>`);
+ dialog('Medios de pago',`<p>${data.corte?tramoCaja(data.day):dateText(data.day)} · Ventas y abonos</p><dl>${Array.from(report,([key,value])=>'<div><dt>'+esc(key)+'</dt><dd>'+money(value)+'</dd></div>').join('')}<div><dt>Total sin fiados ni pendientes</dt><dd>${money([...report].reduce((sum,[k,v])=>sum+(['Fiado','Sin clasificar'].includes(k)?0:v),0))}</dd></div></dl><p class="muted">Los abonos se cuentan en la caja que los recibe. Al cerrar solo se suma el saldo. Los abonos de Wallet se revisan por separado.</p>
+ ${data.abonosDia?.length?`<h3>Abonos de esta caja</h3><dl class="billDetail">${data.abonosDia.map(a=>`<div><dt>Cuenta #${a.cuenta} · ${esc(a.medio)}<small>${fechaMovimiento(a)}</small></dt><dd>${money(a.importe)}</dd></div>`).join('')}</dl>`:''}`);
 }
 function listings(){
   const more=view.page==='inventario'?smallStats([['Productos',num(data.products.length)],['Unidades en stock',num(data.products.reduce((sum,p)=>sum+p.stock,0))],['Por reponer',num(stockAlerts().length)]]):
@@ -497,7 +505,7 @@ function reports(){
  <div class="miniReports">${['day','week','month'].map(k=>{const r=D.periodInfo(data,k).total;return `<button class="panel" data-act="period" data-period="${k}" aria-pressed="${view.period===k}"><span>${periodNames[k]}</span><b>${money(r.amount)}</b><small>${num(r.units)} unidades</small></button>`}).join('')}</div>
  <div class="vgrid"><div class="stack">${rankings(m)}${distribution(m)}</div>
  <div class="stack"><section class="panel"><h2>Ventas y gastos</h2><dl>${[['Ventas',m.total.amount],['Pagos al personal',m.spend.filter(x=>x.category==='Personal').reduce((s,x)=>s+x.amount,0)],['Todos los gastos',m.amount],['Ventas menos gastos',m.total.amount-m.amount]].map(([key,v])=>`<div><dt>${key}</dt><dd>${money(v)}</dd></div>`).join('')}</dl><p class="muted">Incluye fiados y descuentos. Falta descontar el costo de la mercancía. Los pagos al personal ya están en los gastos.</p></section>
- ${chartBox(view.period==='day'?D.hourly(data.sales):m.rows,{title:view.period==='day'?'Ventas por hora':'Ventas por día',hint:m.label})}</div>
+ ${chartBox(view.period==='day'?D.hourly(data.sales,data.corte):m.rows,{title:view.period==='day'?'Ventas por hora':'Ventas por día',hint:m.label})}</div>
  </div></div>`;
 }
 function expensesPage(){
@@ -581,7 +589,7 @@ function orderLines(o){
 }
 function ordersPage(){
  const live=activeOrders(),past=data.orders.filter(o=>!live.includes(o));
- const card=o=>`<section class="panel orderCard"><div class="section-top"><h2>#${o.id} · ${esc(o.alias)}</h2><span class="badge">${esc(o.status)}</span></div><small>${dateText(o.day)} · ${esc(o.clock)} · ${esc(o.pickup)}</small>${orderLines(o)}<div class="section-top"><b>${esc(o.payment)}</b>${live.includes(o)?action('orderView','Atender','bag','primary','data-id="'+o.id+'"'):''}</div></section>`;
+ const card=o=>`<section class="panel orderCard"><div class="section-top"><h2>#${o.id} · ${esc(o.alias)}</h2><span class="badge">${esc(o.status)}</span></div><small>${fechaMovimiento(o)} · ${esc(o.pickup)}</small>${orderLines(o)}<div class="section-top"><b>${esc(o.payment)}</b>${live.includes(o)?action('orderView','Atender','bag','primary','data-id="'+o.id+'"'):''}</div></section>`;
  return `<div class="stack"><div class="section-top"><div><h2>En curso · ${live.length}</h2><small class="muted">${data.shop.active?'Carta abierta':'Pedidos en pausa'} · ${caja.demo?'Simulación local':'Actualización automática'}</small></div>${action('refresh','Actualizar','refresh')}</div>
  ${live.length?'<div class="tiles">'+live.map(card).join('')+'</div>':empty('Sin pedidos pendientes.',data.admin?action('shop','Configurar Dulciclientes','bag'):'')}
  ${data.admin?`<h2>Cerrados · ${dateText(data.day)}</h2><div class="tiles">${past.map(card).join('')||'<p class="muted">Sin pedidos cerrados.</p>'}</div>`:''}</div>`;
@@ -635,15 +643,15 @@ function staff(){
       ${action('sale','Nueva venta','bag','primary')}${action('debt','Agregar fiado','wallet')}${pageButton('pedidos',orderText(),'bag')}
     </section>
     ${cuentasAbiertas()}
-    ${data.sales?`<section class="panel records"><div class="section-top"><h2>Mis ventas de hoy</h2>${action('refresh','Actualizar','refresh','text-link')}</div>
-      ${data.sales.length?salesList(receipts()):'<p class="muted">Todavía no has cerrado ventas hoy.</p>'}</section>`:''}`;
+    ${data.sales?`<section class="panel records"><div class="section-top"><h2>Mis ventas de esta caja</h2>${action('refresh','Actualizar','refresh','text-link')}</div>
+      ${data.sales.length?salesList(receipts()):'<p class="muted">Todavía no has cerrado ventas en esta caja.</p>'}</section>`:''}`;
 }
 function draw(animate=false) {
   if(!data.admin&&view.page!=='pedidos')view.page='caja';
   chartState=null;watch.disconnect();
   const content=view.page==='fieles'?fielesPage():view.page==='pedidos'?ordersPage():view.page==='gastos'?expensesPage():view.page==='informes'?reports():view.page==='resumen'?summary():view.page==='card'?cardPage():view.page==='caja'?staff():listings();
   const prior=$('nav [aria-current]')?.offsetLeft;
-  app.innerHTML=nav()+(data.admin?`<button class="calendarOrb" type="button" data-act="date" aria-label="Calendario de ventas" title="Calendario de ventas" aria-haspopup="dialog">${icon('calendar',24)}</button>`:'')+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${operationsBar()}${content}
+  app.innerHTML=nav()+(data.admin?`<button class="calendarOrb" type="button" data-act="date" aria-label="Calendario de ventas" title="Calendario de ventas" aria-haspopup="dialog">${icon('calendar',24)}</button>`:'')+`<main class="wrap ${animate?'appearing':''}">${pageHead()}${indicadorCaja()}${operationsBar()}${content}
    <footer class="credito">${caja.demo?'Demostración con datos ficticios · Solo en esta pestaña':''}<firma-dn moneda></firma-dn></footer></main>`;
   app.setAttribute('aria-busy','false');
   glassNav(prior);
@@ -714,7 +722,7 @@ function dialog(title,body){
   modal.showModal();
 }
 const hidden=(key,v)=>`<input type="hidden" name="${key}" value="${esc(v)}">`;
-const dateField=()=>`<label>Fecha<input type="date" name="day" value="${data.day}" min="${data.firstDay}" max="9998-12-31" required></label>`;
+const dateField=()=>`<label>${data.corte?'Fecha de caja':'Fecha'}<input type="date" name="day" value="${data.day}" min="${data.firstDay}" max="${data.today}" required></label>`;
 const numberField=(label,key,val='',min=1,max=1000000000)=>`<label>${label}<input type="number" inputmode="numeric" name="${key}" min="${min}" max="${max}" value="${val}" step="1" required></label>`;
 const nameField=(label,name='')=>`<label>${label}<input type="text" name="name" autocomplete="off" value="${esc(name)}" maxlength="100" required></label>`;
 function form(type,fields,submit){
@@ -731,7 +739,7 @@ function saleDialog(bill=null){
   const depositPanel=allowDeposit?`<section id="depositPanel" hidden>
    <div class="sumTab"><div>Consumo<b id="consumo"></b></div><div>Abonado<b id="abonado"></b></div><div>Pendiente<b id="pendiente"></b></div></div>
    ${deposits.length?`<details class="pastPayments"><summary>Abonos registrados · ${deposits.length}</summary>
-    ${deposits.map(a=>`<div class="payRecord"><div><b>${money(a.importe)}</b><small>${a.medio==='Wallet'?'Traslado de Wallet':dateText(a.day)+' · '+esc(a.clock||'')}</small></div>
+    ${deposits.map(a=>`<div class="payRecord"><div><b>${money(a.importe)}</b><small>${a.medio==='Wallet'?'Traslado de Wallet':fechaMovimiento(a)}</small></div>
      ${!data.admin||a.medio==='Wallet'?`<span>${esc(a.medio)}</span>`:`<select aria-label="Medio del abono de ${money(a.importe)}" data-deposit="${a.id}">${metodoOptions(a.medio)}</select>`}</div>`).join('')}
    </details>`:''}
    ${hidden('ajustes','[]')}
@@ -881,7 +889,7 @@ function saleDialog(bill=null){
     $('#saleHint',f).textContent=hold?'Se reserva el inventario. El total entra en ventas al cerrar la cuenta.':
       covered?'Los abonos cubren la cuenta. Puedes cerrarla sin cobrar otra vez.':
       credit?'Se creará un solo fiado por '+money(Math.max(0,saldo))+' en Wallet.':
-      bill?'Verifica el pago de '+money(Math.max(0,saldo))+'. El total se registrará hoy en una sola venta.':'Verifica el pago antes de guardar la venta.';
+      bill?'Verifica el pago de '+money(Math.max(0,saldo))+'. El total se registrará en la caja actual.':'Verifica el pago antes de guardar la venta.';
   }
   function totals(){
     const count=cart.reduce((n,l)=>n+l.qty,0);
@@ -1141,7 +1149,7 @@ function changePayment(s){
 function correction(s){
   if(s.weborder)return dialog('Pedido #'+s.weborder,`<p>${esc(s.name)} · ${num(s.qty)} × ${money(s.price)}</p><p>Venta confirmada desde Dulciclientes. Las líneas de un pedido cerrado se conservan juntas.</p>`+paymentButton(s)+pageButton('pedidos','Ver pedidos','bag'));
   dialog('Venta #'+(s.ticket??s.id),form('correct',cuentaCerrada(s)+hidden('id',s.id)+hidden('old',s.qty)+
-    `<p><b>${esc(s.name)}</b><br>${s.qty?'Precio por unidad · '+money(s.price):'Venta anulada'} · ${dateText(s.day)}<br>${esc(s.payment||'Sin medio')} · ${esc(s.actor||'Demo')}</p>`+
+    `<p><b>${esc(s.name)}</b><br>${s.qty?'Precio por unidad · '+money(s.price):'Venta anulada'} · ${fechaMovimiento(s)}<br>${esc(s.payment||'Sin medio')} · ${esc(s.actor||'Demo')}</p>`+
     paymentButton(s)+numberField('Cantidad correcta','qty',s.qty,0)+'<p class="muted">Usa 0 para anular este producto. Al guardar, las existencias y el balance se ajustan automáticamente.</p>','Guardar cambios'));
 }
 function cierreCaja(){
@@ -1155,7 +1163,7 @@ function cierreCaja(){
       <dd>${saldo?money(saldo):'Pagada'}</dd></div>`;
   }).join('');
   dialog('Cerrar caja',form('closeRegister',nonce()+hidden('day',data.today)+hidden('resumen',JSON.stringify(resumen))+
-    `<p>${dateText(data.today)} · Se cerrará${lista.length===1?' la cuenta abierta':'n las '+lista.length+' cuentas abiertas'} de todos los turnos. Solo lo pendiente irá a Fiados.</p>
+    `<p>${data.corte?tramoCaja(data.today):dateText(data.today)} · Se cerrará${lista.length===1?' la cuenta abierta':'n las '+lista.length+' cuentas abiertas'} de todos los turnos. Solo lo pendiente irá a Fiados.</p>
     <dl class="billDetail" tabindex="0" aria-label="Cuentas del cierre">${filas}</dl>
     <div class="section-top"><b>Total a fiados</b><strong>${money(pendiente)}</strong></div>
     <small class="muted">Si falta un abono, regístralo antes de cerrar.</small>`,'Confirmar cierre'));
@@ -1320,7 +1328,7 @@ function aboutBreakdown(){
   dialog('Ventas por producto',`<p class="muted">Participación de cada producto en las unidades vendidas durante el período ${m.label}. Se excluyen las ventas anuladas.</p>
    <dl>${parts.map(p=>`<div><dt>${esc(p.name)}</dt><dd>${p.units} uds. · ${money(p.amount)}</dd></div>`).join('')}</dl>`);
 }
-function go(page,day=data.day){
+function go(page,day=data.day===data.today?null:data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
@@ -1354,13 +1362,16 @@ modal.addEventListener('submit',async e=>{
       fields.image=caja.demo?f.dataset.qr:f.dataset.qr.split(',')[1];
     }
     const op=type==='sale'?f.dataset.operation:type;
+    // La jornada vigente se resuelve al guardar. Respetamos las fechas históricas explícitas.
+    if(data.corte&&fields.day===data.today&&['sale','debt','expense'].includes(op))fields.jornada='actual';
     await caja.save(op,fields);
     modal.close();
     resetFilters();
     const showTabs=(op==='manageOrder'&&fields.payment==='Cuenta abierta')||op==='reopenSale'||op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
     const page=op==='closeRegister'?'cartera':showTabs&&!['resumen','ventas'].includes(view.page)?(data.admin?'ventas':'caja'):view.page;
     const fiado=fields.payment==='Fiado'&&['changePayment','closeSale','manageOrder','sale'].includes(op);
-    await load(showTabs?null:fields.day||data.day,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
+    const destino=showTabs||fields.jornada==='actual'?null:fields.day||(data.day===data.today?null:data.day);
+    await load(destino,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
     if(op==='reopenSale'){
       const bill=data.openSales?.find(c=>c.origen===+fields.origen);
       if(bill&&!modal.open)saleDialog(bill);
@@ -1609,7 +1620,7 @@ function openDate5(){
    const gastos=cache.expenses.filter(v=>v.day===fecha).reduce((a,g)=>a+g.amount,0);
    const detalle=$('.diaDetalle',raiz);
    detalle.innerHTML=`<div><span>${week[D.parse(fecha).getUTCDay()]} · ${dateText(fecha)}</span><strong>${money(t.amount)}</strong></div>
-     <div><b>${num(t.entries)} ${t.entries===1?'venta':'ventas'} · ${num(t.units)} uds.</b><span>Gastos ${money(gastos)}</span></div>`;
+     <div><b>${num(t.entries)} ${t.entries===1?'venta':'ventas'} · ${num(t.units)} uds.</b><span>Gastos ${money(gastos)}</span></div>${data.corte?`<small>${tramoCaja(fecha)}</small>`:''}`;
    const abrir=$('[data-act="lookup"]',raiz);
    abrir.dataset.date=fecha;
    abrir.textContent='Ver ventas del '+short(fecha);
@@ -1624,7 +1635,7 @@ function openDate5(){
   raiz.innerHTML=`<div class="mesElegir">
     <select aria-label="Mes" id="mesDN">${rango(minMes,maxMes).map(n=>opcion(n,nombres[n-1],mm(f))).join('')}</select>
     <select aria-label="Año" id="anioDN">${rango(yyyy(inicio),yyyy(hoy)).map(n=>opcion(n,n,yyyy(f))).join('')}</select>
-    <button type="button" class="subtle" data-hoy>Hoy</button></div>
+    <button type="button" class="subtle" data-hoy>${data.corte?'Actual':'Hoy'}</button></div>
     <div class="diasWrap" role="status">Consultando ventas…</div>`;
   const panel=$('.diasWrap',raiz);
   try{

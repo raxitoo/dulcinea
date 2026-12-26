@@ -830,3 +830,14 @@ form[data-type=closeRegister] .section-top{color:var(--cream);flex-wrap:wrap}
 .musicProfile label{margin:12px 0}
 .musicSaved,.musicSync:not(:empty){display:block;margin:10px 0;color:#ffd5a3}
 @media(max-width:380px){dialog:has(.musicDesk){padding:16px}.musicDesk button{font-size:.8rem;padding:8px}.musicTitle b{font-size:.9rem}}
+
+/* Jornada de caja. La fecha visible corresponde al inicio del intervalo en Colombia. */
+.jornada{display:flex;align-items:center;gap:7px 12px;flex-wrap:wrap;margin:-5px 0 19px;color:#e3d5e1;font-size:.85rem;font-variant-numeric:tabular-nums}
+.jornada b{color:#ffbedb;border:1px solid #ff8eb632;background:#ff448b13;border-radius:99px;padding:5px 11px;font-size:.78rem}
+.diaReal{display:block;font-size:.72rem;color:#ebb5d0;margin-top:3px}
+.diaDetalle:has(>small){flex-wrap:wrap}
+.diaDetalle>small{display:block;flex-basis:100%;color:#eacadc;margin-top:6px;font-size:.8rem}
+@media(max-width:440px){.jornada{font-size:.77rem;gap:7px}.jornada b{font-size:.72rem;padding:5px 9px}}
+
+.horaMovil{display:none}
+@media(max-width:530px){.horaMovil{display:block;font-size:.72rem;color:#ebb5d0}}

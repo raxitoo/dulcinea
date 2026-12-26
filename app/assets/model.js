@@ -46,14 +46,17 @@ const D = (() => {
       return {...get(totals,day),previous:get(totals,prev).amount,prev};
     });
   }
-  function hourly(sales) {
+  function hourly(sales,corte='00:00') {
     const groups=Array.from({length:8},(_,i)=>({label:String(i*3).padStart(2,'0')+':00',amount:0}));
     const undated={label:'Sin hora',amount:0};
     for (const row of sales){
       const bucket=row.clock?groups[Math.floor(Number(row.clock.slice(0,2))/3)]:undated;
       bucket.amount+=row.price*row.qty;
     }
-    return undated.amount ? [...groups,undated] : groups;
+    // Mostrar las horas en el mismo orden en que transcurre la caja.
+    const from=Number(corte.slice(0,2))/3;
+    const ordered=groups.slice(from).concat(groups.slice(0,from));
+    return undated.amount ? [...ordered,undated] : ordered;
   }
   function breakdown(sales) {
     const products=new Map();

@@ -1,6 +1,7 @@
 import {comprobarVenta,abonado} from './pagos.mjs'
 import {exigir,numero,texto,lista,validarId,sha} from './base.mjs'
 import {insertarVenta,moverStock,verificarExtra} from './pedidos.mjs'
+import {diaCaja} from './jornada.mjs'
 import {medios} from './lectura.mjs'
 
 // Tanto la venta inmediata como cada ronda usan el catálogo y los precios del servidor.
@@ -159,7 +160,7 @@ async function finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,day,clock){
 // El bloqueo de tienda de http.mjs serializa entregas, abonos y cierres.
 async function cerrarCaja(q,p,actor,day,clock){
  const aviso='Las cuentas cambiaron. Actualiza la caja y vuelve a revisar los saldos.'
- exigir(p.day===day,aviso,409)
+ exigir(p.day===diaCaja(day,clock),'Cambió la jornada de caja. Actualiza la pantalla y revisa los saldos antes de cerrar.',409)
  const cuentas=await q('SELECT * FROM cuentas_abiertas ORDER BY id DESC FOR UPDATE')
  const pagos=await q('SELECT cuenta,SUM(importe)::integer AS total FROM abonos_cuenta WHERE venta IS NULL GROUP BY cuenta')
  const totales=new Map(pagos.map(a=>[a.cuenta,a.total]))
