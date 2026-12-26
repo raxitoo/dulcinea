@@ -5,6 +5,7 @@ export const qrTipos={nequi:'Nequi',breb:'Llave Bre-B'}
 export const dominio=()=>process.env.DUL_DOMAIN||'dulcineadnd.co'
 export const vigente="estado IN ('Recibido','Preparando')"
 const pedido=({id,day,clock,estado,contenido})=>({id,day,clock,status:estado,...contenido})
+const pedidoCaja=fila=>({...pedido(fila),...enJornada({day:fila.day,clock:fila.clock,jornada:fila.jornada})})
 export const tienda=async q=>(await q('SELECT active,wheel,vip,radio,michelada FROM tienda WHERE id=1'))[0]
 async function qr(q,pedidos){
  const códigos=await q("SELECT llave,tag FROM archivos WHERE llave IN ('nequi','breb')")
@@ -19,21 +20,26 @@ export async function carta(q,guest,today){
  const redimidos=shop.radio?await q('SELECT premio,guest=$1 AS mio FROM cupones_radio WHERE day=$2',guest,today):[]
  return {products,orders,shop,radio:{agotados:redimidos.map(x=>x.premio),usado:redimidos.some(x=>x.mio)},qr:orders.some(o=>o.status==='Preparando')?await qr(q,orders):{},percent:g?.percent||0,used:!!g?.canje,today,cloudAI:false,practice:false}
 }
-export async function caja(q,user,seleccion,today){
+export async function caja(q,user,seleccion,{jornada:today,adelantada}){
  const {admin}=user,day=admin?fecha(seleccion||today,'9998-12-31'):today
- const orders=(await q(`SELECT * FROM pedidos WHERE ${vigente} ORDER BY id`)).map(pedido).map(enJornada)
- const datos={today,corte,firstDay:inicio,day,admin,orders,shop:await tienda(q),qr:await qr(q),cloudAI:false,practice:false}
+ const orders=(await q(`SELECT * FROM pedidos WHERE ${vigente} ORDER BY id`)).map(pedidoCaja)
+ const datos={today,corte,adelantada,firstDay:inicio,day,admin,orders,shop:await tienda(q),qr:await qr(q),cloudAI:false,practice:false}
  const actor=admin?null:user.email,siguiente=desplazar(day,1)
+ const anterior=desplazar(day,-1)
+ for(const c of await q('SELECT day,fecha,clock FROM cierres_caja WHERE day IN ($1,$2)',anterior,day)){
+  if(c.day===day)datos.cierre=c
+  else datos.aperturaManual=c
+ }
  const filtro=[day,siguiente,actor]
- datos.openSales=(await q('SELECT id,cliente,day,clock,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
+ datos.openSales=(await q('SELECT id,cliente,day,clock,jornada,version,total,lineas,origen,pedido FROM cuentas_abiertas ORDER BY id DESC')).map(({lineas,...c})=>({
   ...enJornada(c),cart:lineas.map(({id,qty,quoted,extras,name,especial})=>({id,qty,quoted,extras,name,especial}))
  }))
- datos.sales=(await q(`SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,product,name,price,qty,${admin?'cost,ref,':''}payment,actor,weborder FROM ventas WHERE en_cuenta IS NULL AND ${enDiaSQL()} AND ($3::text IS NULL OR actor=$3) ORDER BY id DESC`,...filtro)).map(enJornada)
+ datos.sales=(await q(`SELECT id,COALESCE(ticket,id) AS ticket,revision_pago,cliente,cuenta,day,clock,jornada,product,name,price,qty,${admin?'cost,ref,':''}payment,actor,weborder FROM ventas WHERE en_cuenta IS NULL AND ${enDiaSQL()} AND ($3::text IS NULL OR actor=$3) ORDER BY id DESC`,...filtro)).map(enJornada)
  datos.walletVentas=Object.fromEntries((await q(`SELECT v.id,f.paid,f.name FROM ventas v JOIN fiados f ON f.request='sale:'||v.request
   WHERE ${enDiaSQL('v.')} AND ($3::text IS NULL OR v.actor=$3) AND v.en_cuenta IS NULL AND NOT f.retirado AND f.traslado IS NULL`,...filtro)).map(f=>[f.id,{paid:f.paid,name:f.name}]))
  const abiertas=new Map(datos.openSales.map(c=>[c.id,c])),ventas=new Map(datos.sales.map(v=>[v.id,v]))
  if(admin)datos.abonosDia=[]
- for(const fila of await q(`SELECT id,cuenta,venta,day,clock,importe,medio FROM abonos_cuenta
+ for(const fila of await q(`SELECT id,cuenta,venta,day,clock,jornada,importe,medio FROM abonos_cuenta
   WHERE venta IS NULL OR ($3::text IS NULL AND ${enDiaSQL()}) OR venta IN (SELECT id FROM ventas WHERE ${enDiaSQL()} AND en_cuenta IS NULL AND ($3 IS NULL OR actor=$3)) ORDER BY id`,...filtro)){
   const a=enJornada(fila)
   const destino=a.venta?ventas.get(a.venta):abiertas.get(a.cuenta)
@@ -44,7 +50,7 @@ export async function caja(q,user,seleccion,today){
   datos.products=await q(`SELECT id,name,price,stock,free,photo,category FROM productos WHERE ((stock>0 OR free=1) AND price>0) OR id IN (SELECT (item->>'id')::integer FROM cuentas_abiertas CROSS JOIN LATERAL jsonb_array_elements(lineas) item) ORDER BY name`)
   return datos
  }
- orders.push(...(await q(`SELECT * FROM pedidos WHERE ${enDiaSQL()} AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day,siguiente)).map(pedido).map(enJornada))
+ orders.push(...(await q(`SELECT * FROM pedidos WHERE ${enDiaSQL()} AND NOT (${vigente}) ORDER BY id DESC LIMIT 100`,day,siguiente)).map(pedidoCaja))
  datos.products=await q('SELECT * FROM productos ORDER BY name')
  const [config]=await q('SELECT dominio_personal,EXISTS(SELECT 1 FROM apertura_caja) AS apertura FROM tienda WHERE id=1')
  datos.apertura=config.apertura
@@ -69,7 +75,7 @@ export async function caja(q,user,seleccion,today){
  datos.expenses=await q('SELECT id,day,category,label,amount FROM gastos WHERE NOT anulado AND day BETWEEN $1 AND $2 ORDER BY day DESC,id DESC',...rango)
  // Acotar primero el índice de fechas civiles, incluyendo la madrugada del día siguiente.
  const periodo=`WITH movimientos AS (SELECT ${diaSQL()} AS day,product,qty,price,COALESCE(ticket,id) AS ticket
-  FROM ventas WHERE en_cuenta IS NULL AND qty>0 AND day BETWEEN $1 AND $3)`
+  FROM ventas WHERE en_cuenta IS NULL AND qty>0 AND (jornada BETWEEN $1 AND $2 OR (jornada IS NULL AND day BETWEEN $1 AND $3)))`
  const limites=[...rango,margen(32)]
  datos.movement=await q(`${periodo} SELECT day,product,sum(qty)::float8 units,sum(qty::bigint*price)::float8 amount
   FROM movimientos WHERE day BETWEEN $1 AND $2 GROUP BY day,product`,...limites)

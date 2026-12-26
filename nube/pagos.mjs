@@ -1,4 +1,5 @@
 import {exigir,numero,texto,validarId,sha} from './base.mjs'
+import {diaCaja} from './jornada.mjs'
 import {medios} from './lectura.mjs'
 
 // http.mjs ya serializó las escrituras de la tienda dentro de una transacción.
@@ -53,7 +54,7 @@ export async function cambiarPago(q,p,actor){
   }else if(nombre){
    const registrado=await q(`INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)
     ON CONFLICT(request) DO UPDATE SET retirado=false,name=EXCLUDED.name,amount=EXCLUDED.amount,actor=EXCLUDED.actor
-    WHERE fiados.retirado AND fiados.paid=0 RETURNING id`,venta.day,nombre,saldo,actor,clave)
+    WHERE fiados.retirado AND fiados.paid=0 RETURNING id`,venta.jornada??diaCaja(venta.day,venta.clock),nombre,saldo,actor,clave)
    exigir(registrado.length,'Hay un fiado vinculado. Revisa Wallet.',409)
   }
   if(venta.weborder){

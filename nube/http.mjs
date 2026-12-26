@@ -5,7 +5,7 @@ import {apertura} from './apertura.mjs'
 import {transaccion,sql,sha,secreto,hora,exigir,Aviso,limitar} from './base.mjs'
 import {postal,portada,login,panel,menu,noDisponible,confirmar} from './pantallas.mjs'
 import {plazoSesion,renovar,entrar,iniciar,estadoAlta,terminar,revincular} from './acceso.mjs'
-import {diaCaja} from './jornada.mjs'
+import {turno} from './jornada.mjs'
 import {caja,carta} from './lectura.mjs'
 import {cliente} from './pedidos.mjs'
 import {cambioCaja} from './operaciones.mjs'
@@ -73,7 +73,7 @@ async function servir(req,tx){
  return tx(async db=>{
   const q=sql(db)
   await q('SET LOCAL search_path = pg_catalog, dulcinea')
-  const ahora=hora(),today=ahora.slice(0,10),clock=ahora.slice(11,16)
+  const today=hora().slice(0,10)
   if(path==='salud'){
    await revincular(q)
    await q('SELECT id FROM tienda WHERE id=1')
@@ -123,7 +123,7 @@ async function servir(req,tx){
     }
     await limitar(q,'carta:'+ip,100,60)
     await q('SELECT id FROM tienda WHERE id=1 FOR UPDATE')
-    await cliente(q,path.split('/')[1],p,guest,today,clock)
+    await cliente(q,path.split('/')[1],p,guest,await turno(q,hora()))
    }
    const res=json(await carta(q,guest,today))
    if(key!==visita)res.headers.set('Set-Cookie',cookie('visita',key,2592000))
@@ -161,7 +161,7 @@ async function servir(req,tx){
    }
    return mantener(json(await verCola(q)))
   }
-  if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),diaCaja(today,clock))))
+  if(!post&&path==='datos')return mantener(json(await caja(q,user,url.searchParams.get('day'),await turno(q,hora()))))
   exigir(post&&user.csrf===p.csrf,'Recarga la página.',403)
   if(path==='logout'){
    await q('DELETE FROM sesiones WHERE token=$1',sha(sesion))
@@ -174,8 +174,7 @@ async function servir(req,tx){
    return json(resultado,resultado.error?403:200)
   }
   // Tomar la hora después del bloqueo por si la transacción esperó durante el corte.
-  const momento=hora()
-  await cambioCaja(q,path,p,user,momento.slice(0,10),momento.slice(11,16))
+  await cambioCaja(q,path,p,user,await turno(q,hora()))
   return json({ok:true})
  })
 }

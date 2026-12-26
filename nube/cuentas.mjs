@@ -1,7 +1,7 @@
 import {comprobarVenta,abonado} from './pagos.mjs'
 import {exigir,numero,texto,lista,validarId,sha} from './base.mjs'
 import {insertarVenta,moverStock,verificarExtra} from './pedidos.mjs'
-import {diaCaja} from './jornada.mjs'
+import {enDiaSQL,desplazar} from './jornada.mjs'
 import {medios} from './lectura.mjs'
 
 // Tanto la venta inmediata como cada ronda usan el catálogo y los precios del servidor.
@@ -61,11 +61,12 @@ async function reservar(q,antes,despues){
  for(const [id,delta] of cambios)if(delta)await moverStock(q,id,delta)
 }
 
-async function ingresar(q,cuenta,importe,medio,day,clock,actor){
- await q('INSERT INTO abonos_cuenta(cuenta,importe,medio,day,clock,actor) VALUES($1,$2,$3,$4,$5,$6)',cuenta,importe,medio,day,clock,actor)
+async function ingresar(q,cuenta,importe,medio,{day,clock,jornada},actor){
+ await q('INSERT INTO abonos_cuenta(cuenta,importe,medio,day,clock,actor,jornada) VALUES($1,$2,$3,$4,$5,$6,$7)',cuenta,importe,medio,day,clock,actor,jornada)
 }
 
-async function reabrir(q,p,actor,day,clock){
+async function reabrir(q,p,actor,turno){
+ const {day,clock,jornada}=turno
  const {venta,filas,abonos,saldo,deuda,total}=await comprobarVenta(q,p)
  const nombre=texto(p.name),origen=venta.ticket??venta.id
  // El pago previo puede ser real, parcial o un registro equivocado. No se infiere.
@@ -82,8 +83,8 @@ async function reabrir(q,p,actor,day,clock){
   exigir(venta.weborder&&producto?.category==='Granizados','Revisa el premio del pedido.')
   l.category=producto.category
  }
- const [cuenta]=await q(`INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,origen,pedido)
-  VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,origen,venta.weborder)
+ const [cuenta]=await q(`INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,origen,pedido,jornada)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,origen,venta.weborder,jornada)
  // Las unidades ya se descontaron al vender. Ahora pasan a estar reservadas.
  await q('UPDATE ventas SET en_cuenta=$1 WHERE id=ANY($2::integer[])',cuenta.id,filas.map(l=>l.id))
  if(venta.weborder)await q(`UPDATE pedidos SET contenido=jsonb_set(contenido,'{payment}',to_jsonb('Cuenta abierta'::text)) WHERE id=$1`,venta.weborder)
@@ -92,13 +93,14 @@ async function reabrir(q,p,actor,day,clock){
   exigir(numero(p.wallet??0)===deuda.paid,'Los abonos cambiaron. Actualiza la venta.',409)
   await q('UPDATE fiados SET traslado=$1 WHERE id=$2',cuenta.id,deuda.id)
   // Wallet solo conserva un acumulado. No inventar medio ni fecha de cobro.
-  if(deuda.paid)await ingresar(q,cuenta.id,deuda.paid,'Wallet',day,null,actor)
+  if(deuda.paid)await ingresar(q,cuenta.id,deuda.paid,'Wallet',{...turno,clock:null},actor)
  }
- if(recibido)await ingresar(q,cuenta.id,recibido,p.via,venta.day,venta.clock,actor)
+ if(recibido)await ingresar(q,cuenta.id,recibido,p.via,venta,actor)
 }
 
-async function guardar(q,op,p,actor,day,clock){
- if(op==='reopenSale')return reabrir(q,p,actor,day,clock)
+async function guardar(q,op,p,actor,turno){
+ const {day,clock,jornada}=turno
+ if(op==='reopenSale')return reabrir(q,p,actor,turno)
  let cuenta
  if(p.id!==undefined||op!=='openSale'){
   const [fila]=await q('SELECT * FROM cuentas_abiertas WHERE id=$1 FOR UPDATE',numero(p.id,1))
@@ -130,50 +132,60 @@ async function guardar(q,op,p,actor,day,clock){
   if(cuenta){
    await q('UPDATE cuentas_abiertas SET cliente=$1,lineas=$2,total=$3,version=version+1 WHERE id=$4',nombre,JSON.stringify(lineas),total,cuenta.id)
   }else{
-   ;[cuenta]=await q('INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock) VALUES($1,$2,$3,$4,$5) RETURNING id',nombre,JSON.stringify(lineas),total,day,clock)
+   ;[cuenta]=await q('INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,jornada) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',nombre,JSON.stringify(lineas),total,day,clock,jornada)
   }
  }
- if(anticipo)await ingresar(q,cuenta.id,anticipo,p.via,day,clock,actor)
+ if(anticipo)await ingresar(q,cuenta.id,anticipo,p.via,turno,actor)
  if(op==='openSale')return
  const payment=saldo?p.payment:'Abonos'
  exigir(saldo?[...medios,'Fiado'].includes(payment):p.payment!=='Fiado','Revisa el saldo y el medio de pago.')
- return finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,day,clock)
+ return finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,turno)
 }
 
 // Las rondas ya reservaron las unidades. Tanto el cierre individual como el de caja
 // deben usar el mismo comprobante y trasladar los mismos abonos sin mover stock.
-async function finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,day,clock){
+async function finalizar(q,cuenta,lineas,nombre,saldo,payment,actor,{day,clock,jornada}){
  let ticket=cuenta.origen,primera
  const clave='cuenta:'+cuenta.id
  for(const [i,l] of lineas.entries()){
-  const fila=await insertarVenta(q,{actor,day,clock,req:i?clave+':'+i:clave,prod:l,qty:l.qty,price:l.quoted,
+  const fila=await insertarVenta(q,{actor,day,clock,jornada,req:i?clave+':'+i:clave,prod:l,qty:l.qty,price:l.quoted,
    name:l.name,payment,ticket,cliente:nombre,cuenta:cuenta.id,order:cuenta.pedido})
   ticket??=fila
   primera??=fila
  }
  await q('UPDATE abonos_cuenta SET venta=$1 WHERE cuenta=$2 AND venta IS NULL',primera,cuenta.id)
- if(payment==='Fiado')await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',day,nombre,saldo,actor,'sale:'+clave)
+ if(payment==='Fiado')await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',jornada,nombre,saldo,actor,'sale:'+clave)
  if(cuenta.pedido)await q("UPDATE pedidos SET contenido=jsonb_set(contenido,'{payment}',to_jsonb($1::text)) WHERE id=$2",payment,cuenta.pedido)
  await q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta.id)
 }
 
 // El bloqueo de tienda de http.mjs serializa entregas, abonos y cierres.
-async function cerrarCaja(q,p,actor,day,clock){
+async function cerrarCaja(q,p,actor,turno){
+ const {jornada,day,clock,adelantada}=turno
  const aviso='Las cuentas cambiaron. Actualiza la caja y vuelve a revisar los saldos.'
- exigir(p.day===diaCaja(day,clock),'Cambió la jornada de caja. Actualiza la pantalla y revisa los saldos antes de cerrar.',409)
+ exigir(!adelantada&&p.day===jornada,'Cambió la jornada de caja. Actualiza la pantalla y revisa los saldos antes de cerrar.',409)
  const cuentas=await q('SELECT * FROM cuentas_abiertas ORDER BY id DESC FOR UPDATE')
  const pagos=await q('SELECT cuenta,SUM(importe)::integer AS total FROM abonos_cuenta WHERE venta IS NULL GROUP BY cuenta')
  const totales=new Map(pagos.map(a=>[a.cuenta,a.total]))
  const resumen=cuentas.map(c=>[c.id,c.version,c.total,totales.get(c.id)||0])
- exigir(cuentas.length&&p.resumen===JSON.stringify(resumen),aviso,409)
+ exigir(p.resumen===JSON.stringify(resumen),aviso,409)
+ // Comprobar también las ventas inmediatas que pudieran entrar durante la confirmación.
+ // Los formularios anteriores solo permitían cerrar cuando había cuentas abiertas.
+ if(!cuentas.length||p.ventas!==undefined){
+  const filas=await q(`SELECT id,qty,price,revision_pago FROM ventas
+    WHERE en_cuenta IS NULL AND ${enDiaSQL()} ORDER BY id DESC`,jornada,desplazar(jornada,1))
+  exigir(p.ventas===JSON.stringify(filas.map(l=>[l.id,l.qty,l.price,l.revision_pago])),aviso,409)
+ }
  for(const c of cuentas){
   const saldo=c.total-(totales.get(c.id)||0)
   exigir(saldo>=0&&c.lineas.reduce((n,l)=>n+l.qty*l.quoted,0)===c.total,'Revisa los importes de la cuenta #'+c.id+'.',409)
-  await finalizar(q,c,c.lineas,c.cliente,saldo,saldo?'Fiado':'Abonos',actor,day,clock)
+  await finalizar(q,c,c.lineas,c.cliente,saldo,saldo?'Fiado':'Abonos',actor,turno)
  }
+ // Registrar el corte al final de la misma transacción que liquida las cuentas.
+ await q('INSERT INTO cierres_caja(day,fecha,clock,actor,request) VALUES($1,$2,$3,$4,$5)',jornada,day,clock,actor,p.request)
 }
 
-export async function cuentaAbierta(q,op,p,actor,day,clock){
+export async function cuentaAbierta(q,op,p,actor,turno){
  const req=validarId(p.request)
  const extra=[p.old,p.recibido,p.wallet,p.anticipo,p.via,p.ajustes]
  const huella=op==='closeRegister'?sha(JSON.stringify([op,actor,p.day,p.resumen])):sha(JSON.stringify([op,actor,p.id,p.version,p.name,p.cart,p.total,p.payment,...(extra.every(x=>x===undefined)?[]:extra)]))
@@ -183,7 +195,7 @@ export async function cuentaAbierta(q,op,p,actor,day,clock){
   return
  }
  exigir(!(await q('SELECT 1 FROM ventas WHERE request=$1',req)).length,'Esta venta ya se registró. Actualiza la pantalla.',409)
- if(op==='closeRegister')await cerrarCaja(q,p,actor,day,clock)
- else await guardar(q,op,p,actor,day,clock)
+ if(op==='closeRegister')await cerrarCaja(q,p,actor,turno)
+ else await guardar(q,op,p,actor,turno)
  await q('INSERT INTO operaciones_cuenta(request,huella) VALUES($1,$2)',req,huella)
 }

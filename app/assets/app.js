@@ -64,12 +64,15 @@ const palette=['#ff438c','#f7c469','#ffa091','#b46995','#f7eada'];
 const view={rank:'top',page:'resumen',period:'month',range:7,style:'line',visible:true,query:'',filter:'all',limit:20};
 let data, chartState, toastTimer, inFlight=0, submitting=false;
 
-const tramoCaja=day=>short(day)+' · '+data.corte+' → '+short(D.shift(day,1))+' · '+data.corte;
+function tramoCaja(day){
+  const limite=(marca,dia)=>marca?short(marca.fecha)+' · '+esc(marca.clock):short(dia)+' · '+data.corte;
+  return limite(day===data.day&&data.aperturaManual,day)+' → '+limite(day===data.day&&data.cierre,D.shift(day,1));
+}
 const fechaMovimiento=r=>dateText(r.fechaReal||r.day)+(r.clock?' · '+esc(r.clock):'')+(r.fechaReal?' · Caja del '+short(r.day):'');
 function indicadorCaja(){
   if(!data.corte||['inventario','cartera','fieles'].includes(view.page))return '';
   const dia=data.day;
-  return `<div class="jornada"><b>${dia===data.today?'Caja actual':'Caja consultada'}</b><span>${tramoCaja(dia)}</span></div>`;
+  return `<div class="jornada"><b>${data.cierre?'Caja cerrada':dia===data.today?'Caja actual':'Caja consultada'}</b><span>${tramoCaja(dia)}</span></div>`;
 }
 const dayTotal=()=>D.trend(data,1)[0];
 const balance=()=>data.debts.reduce((n,d)=>n+d.amount-d.paid,0);
@@ -362,9 +365,11 @@ function walletSummary(){
     <button class="text-link" data-page="cartera">Wallet</button></div>
    </section>`;
 }
+const permiteCierre=()=>data.admin&&data.day===data.today&&!data.adelantada&&data.corte&&data.walletVentas&&!caja.demo;
 function cuentasAbiertas(){
-  if(!data.openSales?.length)return '';
+  const boton=permiteCierre()?action('closeRegister','Cerrar caja','wallet','subtle registerClose'):'';
   const lista=data.openSales;
+  if(!lista?.length)return boton?'<div>'+boton+'</div>':'';
   return `<section class="panel openTabs">
     <div class="section-top"><h2>Cuentas abiertas <span>${lista.length}</span></h2><b>${money(lista.reduce((n,c)=>n+c.total-pagado(c.abonos),0))}</b></div>
     <p class="muted">Saldo pendiente · Toca una cuenta para agregar productos, abonar o cobrar.</p>
@@ -373,7 +378,7 @@ function cuentasAbiertas(){
       ${icon('user',19)}<span><b>${esc(c.cliente)}</b><small>#${c.id} · ${short(c.fechaReal||c.day)} · ${esc(c.clock)}</small>${c.abonos?.length?`<small>Abonado ${money(pagado(c.abonos))} de ${money(c.total)}</small>`:''}</span>
       <strong>${money(c.total-pagado(c.abonos))}</strong>${icon('plus',18)}</button>`).join('')}</div>
     <p class="muted" id="tabEmpty" hidden>No encontré esa cuenta.</p>
-    ${data.admin&&data.walletVentas&&!caja.demo?action('closeRegister','Cerrar caja','wallet','subtle registerClose'):''}
+    ${boton}
    </section>`;
 }
 function summary(){
@@ -1154,7 +1159,9 @@ function correction(s){
 }
 function cierreCaja(){
   const lista=data.openSales;
-  if(!data.admin||!lista?.length)return;
+  if(!permiteCierre()||!lista)return;
+  const ventas=data.sales.map(l=>[l.id,l.qty,l.price,l.revision_pago]);
+  const total=dayTotal();
   const resumen=lista.map(c=>[c.id,c.version,c.total,pagado(c.abonos)]);
   const pendiente=lista.reduce((n,c)=>n+c.total-pagado(c.abonos),0);
   const filas=lista.map(c=>{
@@ -1162,11 +1169,13 @@ function cierreCaja(){
     return `<div><dt>${esc(c.cliente)} · #${c.id}<small>Consumo ${money(c.total)} · Abonado ${money(anticipo)}</small></dt>
       <dd>${saldo?money(saldo):'Pagada'}</dd></div>`;
   }).join('');
-  dialog('Cerrar caja',form('closeRegister',nonce()+hidden('day',data.today)+hidden('resumen',JSON.stringify(resumen))+
-    `<p>${data.corte?tramoCaja(data.today):dateText(data.today)} · Se cerrará${lista.length===1?' la cuenta abierta':'n las '+lista.length+' cuentas abiertas'} de todos los turnos. Solo lo pendiente irá a Fiados.</p>
+  dialog('Cerrar caja',form('closeRegister',nonce()+hidden('day',data.today)+hidden('resumen',JSON.stringify(resumen))+hidden('ventas',JSON.stringify(ventas))+
+    `<p>Caja del ${dateText(data.today)} · ${num(total.entries)} ${total.entries===1?'venta registrada':'ventas registradas'} por ${money(total.amount)}.</p>`+
+    (lista.length?`<p>Se cerrarán las cuentas de todos los turnos. Solo lo pendiente irá a Fiados.</p>
     <dl class="billDetail" tabindex="0" aria-label="Cuentas del cierre">${filas}</dl>
     <div class="section-top"><b>Total a fiados</b><strong>${money(pendiente)}</strong></div>
-    <small class="muted">Si falta un abono, regístralo antes de cerrar.</small>`,'Confirmar cierre'));
+    <small class="muted">Si falta un abono, regístralo antes de cerrar.</small>`:'<p>No hay cuentas abiertas. No se generarán fiados.</p>')+
+    `<p>La caja del <b>${short(D.shift(data.today,1))}</b> empezará ahora. Las siguientes ventas quedarán allí con su hora real. A las 06:00 seguirá abierta esa misma caja.</p>`,'Confirmar cierre'));
 }
 function detalleFiado(d){
   if(!d.lineas?.length)return d.ticket?'<p class="muted">Comprobante sin productos vigentes.</p>':'<p class="muted">Fiado independiente sin productos asociados.</p>';
@@ -1332,7 +1341,7 @@ function go(page,day=data.day===data.today?null:data.day){
   if(modal.open)modal.close();
   return load(day,page,'page');
 }
-const messages={closeRegister:'Caja cerrada · Saldos enviados a Fiados',reopenSale:'Venta reabierta',changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
+const messages={closeRegister:'Caja cerrada',reopenSale:'Venta reabierta',changePayment:'Medio de pago actualizado',openSale:'Cuenta abierta guardada',closeSale:'Cuenta cerrada · Venta registrada',cancelOpenSale:'Cuenta cancelada · Inventario liberado',reiniciarVentas:'Ventas reiniciadas e inventario actualizado',fiel:'Cliente registrado',quitarFiel:'Cliente retirado',expense:'Gasto registrado',voidExpense:'Gasto anulado',paycode:'QR actualizado',shopSettings:'Carta actualizada',manageOrder:'Pedido actualizado',team:'Personal actualizado',sale:'Venta registrada',debt:'Deuda registrada',product:'Inventario actualizado',account:'Saldo actualizado',correct:'Venta actualizada'};
 modal.addEventListener('submit',async e=>{
   e.preventDefault();
   if(submitting)return;
@@ -1368,10 +1377,10 @@ modal.addEventListener('submit',async e=>{
     modal.close();
     resetFilters();
     const showTabs=(op==='manageOrder'&&fields.payment==='Cuenta abierta')||op==='reopenSale'||op==='openSale'||op==='closeSale'||op==='cancelOpenSale';
-    const page=op==='closeRegister'?'cartera':showTabs&&!['resumen','ventas'].includes(view.page)?(data.admin?'ventas':'caja'):view.page;
+    const page=op==='closeRegister'&&data.openSales.some(c=>c.total>pagado(c.abonos))?'cartera':showTabs&&!['resumen','ventas'].includes(view.page)?(data.admin?'ventas':'caja'):view.page;
     const fiado=fields.payment==='Fiado'&&['changePayment','closeSale','manageOrder','sale'].includes(op);
-    const destino=showTabs||fields.jornada==='actual'?null:fields.day||(data.day===data.today?null:data.day);
-    await load(destino,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':messages[op]);
+    const destino=op==='closeRegister'||showTabs||fields.jornada==='actual'?null:fields.day||(data.day===data.today?null:data.day);
+    await load(destino,page,page===view.page?'stay':'page',fiado?'Venta registrada como fiado':op==='closeRegister'?'Caja cerrada · Se abrió la del '+short(D.shift(fields.day,1)):messages[op]);
     if(op==='reopenSale'){
       const bill=data.openSales?.find(c=>c.origen===+fields.origen);
       if(bill&&!modal.open)saleDialog(bill);

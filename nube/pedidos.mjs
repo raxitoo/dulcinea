@@ -22,13 +22,13 @@ export async function registrar(q,datos){
  return insertarVenta(q,datos)
 }
 // Para cerrar una cuenta las existencias ya se reservaron al guardar cada ronda.
-export async function insertarVenta(q,{actor,day,clock,req,prod,qty,price,payment,name,order=null,ticket=null,cliente=null,cuenta=null}){
+export async function insertarVenta(q,{actor,day,clock,jornada,req,prod,qty,price,payment,name,order=null,ticket=null,cliente=null,cuenta=null}){
  exigir((price>0||(price===0&&order&&prod.category==='Granizados'))&&price*qty<=1e9,'Revisa precio y cantidad.')
- const [fila]=await q(`INSERT INTO ventas(day,clock,product,name,price,qty,cost,ref,payment,actor,request,weborder,ticket,cliente,cuenta)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,day,clock,prod.id,name,price,qty,prod.cost,prod.ref,payment,actor,req,order,ticket,cliente,cuenta)
+ const [fila]=await q(`INSERT INTO ventas(day,clock,product,name,price,qty,cost,ref,payment,actor,request,weborder,ticket,cliente,cuenta,jornada)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,day,clock,prod.id,name,price,qty,prod.cost,prod.ref,payment,actor,req,order,ticket,cliente,cuenta,jornada)
  return fila.id
 }
-export async function cliente(q,op,p,guest,day,clock){
+export async function cliente(q,op,p,guest,{day,clock,jornada}){
  if(op==='pedido'){
   validarId(p.request)
   if((await q('SELECT id FROM pedidos WHERE guest=$1 AND request=$2',guest,p.request)).length)return
@@ -116,13 +116,13 @@ export async function cliente(q,op,p,guest,day,clock){
   linea.price-=pase.cada
  }
  const detalle={alias:texto(p.alias,40),pickup:texto(p.pickup,40),payment:p.payment,total,discount,prize:pase?pase.premio.pct:discount?pct:0,lines,preparations,...(pase?{beneficio:pase.premio.titulo}:{})}
- const [o]=await q(`INSERT INTO pedidos(day,clock,guest,request,estado,contenido) VALUES($1,$2,$3,$4,'Recibido',$5) RETURNING id`,day,clock,guest,p.request,JSON.stringify(detalle))
+ const [o]=await q(`INSERT INTO pedidos(day,clock,guest,request,estado,contenido,jornada) VALUES($1,$2,$3,$4,'Recibido',$5,$6) RETURNING id`,day,clock,guest,p.request,JSON.stringify(detalle),jornada)
  if(pase){
   const [reserva]=await q('INSERT INTO cupones_radio(day,guest,premio,pedido) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING premio',day,guest,radio,o.id)
   exigir(reserva,'Este premio ya se reservó o usaste otra promoción hoy. Actualiza tu pedido.',409)
  }else if(discount)await q('UPDATE sorteos SET canje=$1 WHERE guest=$2 AND day=$3 AND canje IS NULL',o.id,guest,day)
 }
-export async function atender(q,p,actor,day,clock){
+export async function atender(q,p,actor,{day,clock,jornada}){
  const [r]=await q(`SELECT * FROM pedidos WHERE id=$1 AND ${vigente} FOR UPDATE`,numero(p.id,1))
  exigir(r&&['Preparando','Cancelado','Entregado'].includes(p.status),'Ese pedido ya se cerró o cambió.')
  if(p.status==='Entregado'){
@@ -144,8 +144,8 @@ export async function atender(q,p,actor,day,clock){
   let cuenta=null
   if(abierta||anticipo){
    exigir(lineas.length<=50,'Divide el pedido en dos cuentas.')
-   const [fila]=await q(`INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,pedido)
-    VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,r.id)
+   const [fila]=await q(`INSERT INTO cuentas_abiertas(cliente,lineas,total,day,clock,pedido,jornada)
+    VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,nombre,JSON.stringify(lineas),total,day,clock,r.id,jornada)
    cuenta=fila.id
   }
   let ticket=null,primera
@@ -153,13 +153,13 @@ export async function atender(q,p,actor,day,clock){
    if(abierta){await moverStock(q,l.id,l.qty);continue}
    const req='pedido:'+r.id+':'+l.id+':'+i
    primera??=req
-   const id=await registrar(q,{actor,day,clock,req,prod:l,qty:l.qty,price:l.quoted,payment:p.payment,name:l.name,order:r.id,cliente:nombre,ticket,cuenta})
+   const id=await registrar(q,{actor,day,clock,jornada,req,prod:l,qty:l.qty,price:l.quoted,payment:p.payment,name:l.name,order:r.id,cliente:nombre,ticket,cuenta})
    ticket??=id
   }
-  if(anticipo)await q('INSERT INTO abonos_cuenta(cuenta,venta,importe,medio,day,clock,actor) VALUES($1,$2,$3,$4,$5,$6,$7)',cuenta,ticket,anticipo,p.via,day,clock,actor)
+  if(anticipo)await q('INSERT INTO abonos_cuenta(cuenta,venta,importe,medio,day,clock,actor,jornada) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',cuenta,ticket,anticipo,p.via,day,clock,actor,jornada)
   if(fiar){
    if(cuenta)await q('DELETE FROM cuentas_abiertas WHERE id=$1',cuenta)
-   await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',day,nombre,total-anticipo,actor,'sale:'+primera)
+   await q('INSERT INTO fiados(day,name,amount,actor,request) VALUES($1,$2,$3,$4,$5)',jornada,nombre,total-anticipo,actor,'sale:'+primera)
   }
   r.contenido.payment=p.payment
  }else if(p.status==='Cancelado'){

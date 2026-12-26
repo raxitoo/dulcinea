@@ -55,21 +55,21 @@ async function corregir(q,p){
  exigir(ok.length,'Existencias insuficientes.')
  await q('UPDATE ventas SET qty=$1 WHERE id=$2',qty,s.id)
 }
-export async function cambioCaja(q,op,p,user,civil,clock){
- const today=diaCaja(civil,clock)
+export async function cambioCaja(q,op,p,user,turno){
+ const {day:civil,clock,jornada:today}=turno
  const {admin,email:actor}=user
  exigir(admin||['sale','debt','manageOrder','openSale','closeSale','reopenSale','changePayment','correct'].includes(op),'Acceso solo para administración.',403)
  // Los cierres son del empleado que los registró. El día viene del servidor.
  if(!admin&&['reopenSale','changePayment','correct'].includes(op)){
-  const [propia]=await q(`SELECT day,clock FROM ventas WHERE id=$1 AND actor=$2 AND en_cuenta IS NULL`,numero(p.id,1),actor)
-  exigir(propia&&diaCaja(propia.day,propia.clock)===today,'Solo puedes corregir tus ventas de la caja actual.',403)
+  const [propia]=await q(`SELECT day,clock,jornada FROM ventas WHERE id=$1 AND actor=$2 AND en_cuenta IS NULL`,numero(p.id,1),actor)
+  exigir(propia&&(propia.jornada??diaCaja(propia.day,propia.clock))===today,'Solo puedes corregir tus ventas de la caja actual.',403)
   exigir(p.abono===undefined,'Los abonos registrados se corrigen en Adminea.',403)
  }
  if(!admin&&['openSale','closeSale'].includes(op))
   exigir(!lista(p.ajustes??[]).length,'Los abonos registrados se corrigen en Adminea.',403)
- if(['openSale','closeSale','cancelOpenSale','reopenSale','closeRegister'].includes(op))return cuentaAbierta(q,op,p,actor,civil,clock)
+ if(['openSale','closeSale','cancelOpenSale','reopenSale','closeRegister'].includes(op))return cuentaAbierta(q,op,p,actor,turno)
  if(op==='changePayment')return cambiarPago(q,p,actor)
- if(op==='manageOrder')return atender(q,p,actor,civil,clock)
+ if(op==='manageOrder')return atender(q,p,actor,turno)
  if(op==='team')return equipo(q,p)
  if(op==='product')return guardarProducto(q,p)
  if(op==='fiel'){
@@ -122,7 +122,7 @@ export async function cambioCaja(q,op,p,user,civil,clock){
  const {lineas,total}=await cotizar(q,p)
  let ticket=null
  for(const [i,l] of lineas.entries()){
-  const fila=await registrar(q,{actor,day:day===today?civil:day,clock:day===today?clock:null,req:i?req+':'+i:req,
+  const fila=await registrar(q,{actor,jornada:day,day:day===today?civil:day,clock:day===today?clock:null,req:i?req+':'+i:req,
    prod:l,qty:l.qty,price:l.quoted,name:l.name,payment,ticket,cliente:payment==='Fiado'?texto(p.name):null})
   ticket??=fila
  }
